@@ -7,7 +7,7 @@ import { labels } from '../fixtures/labels';
 import { match } from '../src/engine/match';
 import { parse } from '../src/engine/parse';
 import type { MatchResult } from '../src/engine/types';
-import { SqliteStore } from './lib/sqliteStore';
+import { SqliteStore } from '../src/data/sqliteStore';
 
 const db = new DatabaseSync(join(__dirname, 'out', 'seed.db'), { readOnly: true });
 const store = new SqliteStore(db);

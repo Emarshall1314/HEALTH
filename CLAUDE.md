@@ -21,4 +21,11 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
 ## Commands
 - `npm test` (Jest, engine only) · `npm run typecheck` · `npm run lint`
 - `EXPO_OFFLINE=1 npx expo install <pkg>` when api.expo.dev is unreachable
-- `npx expo run:android` builds and installs over USB
+- `npx expo run:android` builds and installs over USB; `npx eas-cli@latest build -p android --profile preview` builds an APK in the cloud
+- `npm run seed` / `seed:check` / `seed:bundle`: see tools/README.md
+
+## Deviations from SPEC.md (deliberate)
+- Camera: `expo-camera` (SDK-matched, ML Kit barcode scanning on Android) instead of react-native-vision-camera.
+- OCR: `@infinitered/react-native-mlkit-text-recognition`. It gives no per-word confidence, so the review screen highlights words that failed to match instead.
+- Multi-language labels: section buttons instead of drag-to-select.
+- The owner does not review entries: nothing may depend on manual curation.

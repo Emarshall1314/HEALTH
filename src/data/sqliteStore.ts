@@ -1,6 +1,6 @@
 // IngredientStore over a synchronous SQLite handle (node:sqlite in tools; the app wraps expo-sqlite the same way).
-import { trigrams } from '../../src/engine/match';
-import type { Flag, Ingredient, IngredientStore, MarketStatus, Synonym } from '../../src/engine/types';
+import { trigrams } from '../engine/match';
+import type { Flag, Ingredient, IngredientStore, MarketStatus, Synonym } from '../engine/types';
 
 export interface SyncDb {
   prepare(sql: string): { all(...args: unknown[]): unknown[]; get(...args: unknown[]): unknown };
