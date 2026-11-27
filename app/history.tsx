@@ -7,6 +7,7 @@ import { Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'r
 import { deleteScan, getPrefs, ingredientStore, listScans, type ScanRow } from '../src/data/db';
 import type { BandId } from '../src/engine/types';
 import { analyse } from '../src/pipeline';
+import { useDataVersion } from '../src/state/dataVersion';
 import { setDraft } from '../src/state/draft';
 import { ago, scoreColor } from '../src/ui/bits';
 import { bandLabel, colors, useLabel } from '../src/ui/theme';
@@ -22,6 +23,7 @@ export default function History() {
 
   useFocusEffect(useCallback(() => { setRows(listScans(db)); }, [db]));
 
+  const dataVersion = useDataVersion();
   const scored = useMemo(() => {
     const store = ingredientStore(db);
     const prefs = getPrefs(db);
@@ -29,7 +31,7 @@ export default function History() {
       const a = analyse({ ingredientsText: r.ingredientsRaw, useType: r.useType, homeMarket: prefs.homeMarket, prefs: { avoidList: prefs.avoidList }, nutriments: r.nutriments, foodCategory: r.foodCategory }, store);
       return { row: r, score: a.ingredients.score, band: a.ingredients.band, incomplete: a.ingredients.incomplete, nutrition: a.nutrition, alert: a.ingredients.alerts.length > 0 };
     });
-  }, [rows, db]);
+  }, [rows, db, dataVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = scored.filter((x) => {
     const q = query.trim().toLowerCase();

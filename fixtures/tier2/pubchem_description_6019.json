@@ -1,0 +1,16 @@
+{
+  "InformationList": {
+    "Information": [
+      {
+        "CID": 6019,
+        "Title": "Pyridoxine Hydrochloride"
+      },
+      {
+        "CID": 6019,
+        "Description": "Pyridoxine hydrochloride is the hydrochloride salt of pyridoxine. It is a vitamin B6 and a hydrochloride. It contains a pyridoxine.",
+        "DescriptionSourceName": "ChEBI",
+        "DescriptionURL": "https://www.ebi.ac.uk/chebi/searchId.do?chebiId=CHEBI:30961"
+      }
+    ]
+  }
+}

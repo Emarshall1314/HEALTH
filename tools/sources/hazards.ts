@@ -44,14 +44,16 @@ export async function importIarc(seed: Seed) {
     const cas = [...casArr.matchAll(/"([^"]+)"/g)].map((x) => x[1]);
     const included = routes.find((r) => r.nameContains && cas.includes(r.cas) && name.toLowerCase().includes(r.nameContains.toLowerCase()));
     if (IARC_CONTEXT.test(name) && !included) continue;
-    const id = seed.resolve({ cas, names: [name] });
-    if (!id) { seed.unmatched.push({ source: 'IARC', name, cas: cas[0] }); continue; }
     const override = included ?? routes.find((r) => !r.nameContains && cas.includes(r.cas));
-    seed.addFlag({
-      ingredient_id: id, authority: 'IARC', classification: `Group ${group}`, route: override?.route ?? 'any',
+    const flag = {
+      authority: 'IARC', classification: `Group ${group}`, route: override?.route ?? 'any',
       detail: `${name} (Vol. ${volume}, ${year})${override ? `. ${override.note}` : ''}`,
       as_of: today(), source_url: IARC_PAGE,
-    });
+    };
+    seed.addRef({ cas, names: [name], flag });
+    const id = seed.resolve({ cas, names: [name] });
+    if (!id) { seed.unmatched.push({ source: 'IARC', name, cas: cas[0] }); continue; }
+    seed.addFlag({ ingredient_id: id, ...flag });
     matched++;
   }
   console.log(`IARC: ${n} entries read, ${matched} flags on seed ingredients`);
@@ -72,6 +74,17 @@ async function annex(no: string): Promise<{ rows: AnnexRow[]; updated: string }>
   return {
     rows: rows.slice(h + 1).filter((r) => r[0]).map((r) => Object.fromEntries(header.map((k, i) => [k, r[i] ?? '']))),
     updated: updated ? `${updated[3]}-${updated[2]}-${updated[1]}` : today(),
+  };
+}
+
+function annexKeys(r: AnnexRow) {
+  return {
+    cas: casList(r['CAS Number']),
+    names: [
+      r['Chemical name / INN'] ?? '',
+      ...(r['Name of Common Ingredients Glossary'] ?? '').split('/'),
+      ...(r['Identified INGREDIENTS or substances e.g.'] ?? '').split(','),
+    ].map((x) => x.trim()).filter((x) => x.length > 2 && x.length < 120),
   };
 }
 
@@ -102,11 +115,17 @@ export async function importCosing(seed: Seed) {
   const II = await annex('II');
   for (const r of II.rows) {
     const ids = annexIds(seed, r);
-    if (!ids.size) continue;
     // "Petrolatum, except if the full refining history is known…" or "…when used in hair dye products"
     // is a conditional ban: record it as a restriction, not a ban.
     const chem = r['Chemical name / INN'] ?? '';
     const conditional = /\b(except|unless|when used|provided that)\b/i.test(chem);
+    for (const use of ['leave-on', 'rinse-off'] as MarketUse[]) {
+      seed.addRef({ ...annexKeys(r), market: {
+        market: 'EU', use, status: conditional ? 'restricted' : 'banned',
+        reason: conditional ? `Conditional prohibition (Annex II/${r['Reference Number']}): ${chem.replace(/\s+/g, ' ').slice(0, 160)}` : `Prohibited in cosmetics (Annex II/${r['Reference Number']})`,
+        source_url: `${COSING_PAGE}/list/II`, as_of: II.updated,
+      } });
+    }
     for (const id of ids) {
       for (const use of ['leave-on', 'rinse-off'] as MarketUse[]) {
         seed.addMarket({
@@ -130,6 +149,10 @@ export async function importCosing(seed: Seed) {
       const productType = r['Product Type, body parts'] ?? '';
       const maxConc = (r['Maximum concentration in ready for use preparation'] ?? '').trim();
       const other = `${r['Other'] ?? ''} ${r['Wording of conditions of use and warnings'] ?? ''}`;
+      const keys = annexKeys(r);
+      if (maxConc) seed.addRef({ ...keys, flag: { authority: 'EU Annex III-VI', classification: 'allowed with limits', route: 'dermal', detail: `Annex ${no}/${r['Reference Number']}: max ${maxConc.replace(/\s+/g, ' ').slice(0, 200)}`, as_of: A.updated, source_url: where } });
+      if (no === 'III' && /0[.,]001\s*%/.test(other) && /leave[- ]on/i.test(other)) seed.addRef({ ...keys, flag: { authority: 'EU fragrance allergen', classification: 'allergen', route: 'dermal', detail: `Annex III/${r['Reference Number']}: labelled allergen`, as_of: A.updated, source_url: where } });
+      if (rinseOffOnly(productType)) seed.addRef({ ...keys, market: { market: 'EU', use: 'leave-on', status: 'banned', reason: `Only permitted in rinse-off products (Annex ${no}/${r['Reference Number']})`, source_url: where, as_of: A.updated } });
       for (const id of ids) {
         if (maxConc) {
           seed.addFlag({ ingredient_id: id, authority: 'EU Annex III-VI', classification: 'allowed with limits', route: 'dermal', detail: `Annex ${no}/${r['Reference Number']}: max ${maxConc.replace(/\s+/g, ' ').slice(0, 200)}`, as_of: A.updated, source_url: where });
@@ -166,7 +189,9 @@ export async function importEdLists(seed: Seed) {
       if (cells.length < 4) continue;
       const [name, casCell, , health] = cells;
       if (!/yes/i.test(health)) continue; // human-health evidence only
-      const id = seed.resolve({ cas: casList(casCell), names: [name.replace(/\s*\([^)]*\)\s*$/, '')] });
+      const cleanName = name.replace(/\s*\([^)]*\)\s*$/, '');
+      seed.addRef({ cas: casList(casCell), names: [cleanName], flag: { authority: 'EU ED list', classification, route: 'any', detail: `${label}: ${name}`, as_of: today(), source_url: url } });
+      const id = seed.resolve({ cas: casList(casCell), names: [cleanName] });
       if (!id) { seed.unmatched.push({ source: `ED ${label}`, name, cas: casList(casCell)[0] }); continue; }
       seed.addFlag({ ingredient_id: id, authority: 'EU ED list', classification, route: 'any', detail: `${label}: ${name}`, as_of: today(), source_url: url });
       n++;
@@ -191,11 +216,12 @@ export async function importFdaColors(seed: Seed) {
     const status = (r['Status'] ?? '').trim();
     if (!/delisted/i.test(status)) continue;
     const former = r['Former use'] ?? '';
-    const id = seed.resolve({ cas: casList(r['CAS Reg No or other ID code']), names: [(r['Color'] ?? '').trim()] });
-    if (!id) continue;
     const uses: MarketUse[] = [];
     if (/food/i.test(former)) uses.push('food');
     if (/cosmetic/i.test(former)) uses.push('leave-on', 'rinse-off');
+    for (const use of uses) seed.addRef({ cas: casList(r['CAS Reg No or other ID code']), names: [(r['Color'] ?? '').trim()], market: { market: 'US', use, status: 'banned', reason: `${(r['Color'] ?? '').trim()}: ${status}`, source_url: FDA_COLORS_PAGE, as_of: asOf } });
+    const id = seed.resolve({ cas: casList(r['CAS Reg No or other ID code']), names: [(r['Color'] ?? '').trim()] });
+    if (!id) continue;
     for (const use of uses) {
       seed.addMarket({ ingredient_id: id, market: 'US', use, status: 'banned', reason: `${(r['Color'] ?? '').trim()}: ${status}`, source_url: FDA_COLORS_PAGE, as_of: asOf });
       n++;
@@ -218,10 +244,12 @@ export function importProp65(seed: Seed) {
   for (const r of rows.slice(h + 1)) {
     if (cDel >= 0 && r[cDel]?.trim()) continue;
     const name = r[cName] ?? '';
-    const id = seed.resolve({ cas: casList(r[cCas]), names: [name] });
-    if (!id) continue;
     const tox = (r[cTox] ?? '').toLowerCase();
     const route: Route = /airborne|inhal|respirable/i.test(name) ? 'inhalation' : 'any';
+    if (tox.includes('cancer')) seed.addRef({ cas: casList(r[cCas]), names: [name], flag: { authority: 'Prop 65', classification: 'cancer', route, detail: name, as_of: today(), source_url: P65_PAGE } });
+    if (/development|reproduct|female|male/.test(tox)) seed.addRef({ cas: casList(r[cCas]), names: [name], flag: { authority: 'Prop 65', classification: 'reproductive', route, detail: name, as_of: today(), source_url: P65_PAGE } });
+    const id = seed.resolve({ cas: casList(r[cCas]), names: [name] });
+    if (!id) continue;
     if (tox.includes('cancer')) { seed.addFlag({ ingredient_id: id, authority: 'Prop 65', classification: 'cancer', route, detail: name, as_of: today(), source_url: P65_PAGE }); n++; }
     if (/development|reproduct|female|male/.test(tox)) { seed.addFlag({ ingredient_id: id, authority: 'Prop 65', classification: 'reproductive', route, detail: name, as_of: today(), source_url: P65_PAGE }); n++; }
   }
@@ -246,10 +274,14 @@ export function importHotlist(seed: Seed) {
     for (const row of part.match(/<tr[\s\S]*?<\/tr>/g) ?? []) {
       const cells = (row.match(/<t[dh][\s\S]*?<\/t[dh]>/g) ?? []).map(decode);
       if (cells.length < 2 || /^ingredient|^substance/i.test(cells[0])) continue;
-      const id = seed.resolve({ cas: casList(cells.join(' ')), names: [cells[0]] });
-      if (!id) continue;
       const condition = cells.slice(2).join(' ').slice(0, 200);
       const leaveOnOnly = status === 'restricted' && /leave-on/i.test(condition) && !/rinse-off/i.test(condition);
+      for (const use of ['leave-on', 'rinse-off'] as MarketUse[]) {
+        if (leaveOnOnly && use === 'rinse-off') continue;
+        seed.addRef({ cas: casList(cells.join(' ')), names: [cells[0]], market: { market: 'CA', use, status, reason: status === 'banned' ? 'On the Cosmetic Ingredient Hotlist (prohibited)' : `Restricted: ${condition}`, source_url: HOTLIST_PAGE, as_of: today() } });
+      }
+      const id = seed.resolve({ cas: casList(cells.join(' ')), names: [cells[0]] });
+      if (!id) continue;
       for (const use of ['leave-on', 'rinse-off'] as MarketUse[]) {
         if (leaveOnOnly && use === 'rinse-off') continue;
         seed.addMarket({ ingredient_id: id, market: 'CA', use, status, reason: status === 'banned' ? 'On the Cosmetic Ingredient Hotlist (prohibited)' : `Restricted: ${condition}`, source_url: HOTLIST_PAGE, as_of: today() });
@@ -266,6 +298,10 @@ export function importManualMarket(seed: Seed) {
   const rows = csvRows(readFileSync(join(DATA, 'market_status.csv'), 'utf8'), { columns: true }) as unknown as Record<string, string>[];
   let n = 0;
   for (const r of rows) {
+    seed.addRef({ cas: r.cas ? [r.cas] : [], names: [r.name], eNumber: r.e_number || undefined, market: {
+      market: r.market as never, use: r.use as MarketUse, status: r.status as never,
+      ...(r.effective_date && { effective_date: r.effective_date }), reason: r.reason, source_url: r.source_url, as_of: r.as_of,
+    } });
     const id = seed.resolve({ cas: r.cas ? [r.cas] : [], eNumber: r.e_number || undefined, names: [r.name] });
     if (!id) { seed.unmatched.push({ source: 'market_status.csv', name: r.name, cas: r.cas }); continue; }
     seed.addMarket({

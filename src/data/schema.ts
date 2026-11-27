@@ -118,4 +118,43 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE scans ADD COLUMN nova_group INTEGER;
   CREATE INDEX scans_time ON scans(timestamp);
   `,
+  `
+  -- Every hazard-list entry (matched to a seed ingredient or not), keyed by CAS, E-number or
+  -- normalized name, so ingredients identified later can get their flags without the internet.
+  CREATE TABLE IF NOT EXISTS hazard_refs (
+    id INTEGER PRIMARY KEY,
+    key_type TEXT NOT NULL CHECK (key_type IN ('cas','e','name')),
+    key TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('flag','market')),
+    authority TEXT, classification TEXT, route TEXT, detail TEXT,
+    market TEXT, use TEXT, status TEXT, effective_date TEXT, reason TEXT,
+    source_url TEXT NOT NULL,
+    as_of TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS hazard_refs_key ON hazard_refs(key_type, key);
+
+  -- AI evidence answers, keyed by normalized name + rubric version. Reused until expires_at
+  -- (90 days), then the ingredient is re-assessed the next time you're online.
+  CREATE TABLE llm_cache (
+    key TEXT PRIMARY KEY,
+    ingredient_id TEXT,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    response TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  );
+
+  -- Where an online-resolved ingredient's identity came from (tier 2) and when the AI last assessed it.
+  ALTER TABLE ingredients ADD COLUMN source_url TEXT;
+  ALTER TABLE ingredients ADD COLUMN assessed_at TEXT;
+
+  -- Retry bookkeeping for names that matched nothing.
+  ALTER TABLE unknowns ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE unknowns ADD COLUMN last_attempt TEXT;
+  ALTER TABLE unknowns ADD COLUMN ingredient_id TEXT;
+
+  -- Non-secret app settings (AI provider, model, on/off). API keys live in the phone's secure storage.
+  CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  `,
 ];

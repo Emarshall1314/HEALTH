@@ -8,6 +8,7 @@ import { parse as parseCsv } from 'csv-parse/sync';
 
 import { MIGRATIONS } from '../src/data/schema';
 import { MemoryStore } from '../src/engine/memoryStore';
+import { normalizeName } from '../src/engine/normalize';
 import { defaultRubric } from '../src/engine/rubric';
 import { scoreIngredient } from '../src/engine/scoreIngredient';
 import type { EvidenceLevel, HistoryOfUse } from '../src/engine/types';
@@ -126,6 +127,24 @@ async function main() {
   for (const f of seed.flags) insFlag.run(f.ingredient_id, f.authority, f.classification, f.route, f.detail ?? null, f.as_of, f.source_url);
   const insMkt = db.prepare('INSERT INTO market_status (ingredient_id, market, use, status, effective_date, reason, source_url, as_of) VALUES (?,?,?,?,?,?,?,?)');
   for (const m of seed.market) insMkt.run(m.ingredient_id, m.market, m.use, m.status, m.effective_date ?? null, m.reason, m.source_url, m.as_of);
+  // Hazard index for ingredients the app identifies later (see migration 4).
+  const insRef = db.prepare(`INSERT INTO hazard_refs (key_type, key, kind, authority, classification, route, detail, market, use, status, effective_date, reason, source_url, as_of)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  let refRows = 0;
+  for (const r of seed.refs) {
+    const keys: [string, string][] = [
+      ...r.cas.map((c): [string, string] => ['cas', c]),
+      ...(r.eNumber ? [['e', r.eNumber] as [string, string]] : []),
+      ...[...new Set(r.names.map((n) => normalizeName(n)))].filter((n) => n.length > 2).map((n): [string, string] => ['name', n]),
+    ];
+    for (const [kt, k] of keys) {
+      const f = r.flag, m = r.market;
+      insRef.run(kt, k, f ? 'flag' : 'market', f?.authority ?? null, f?.classification ?? null, f?.route ?? null, f?.detail ?? null,
+        m?.market ?? null, m?.use ?? null, m?.status ?? null, m?.effective_date ?? null, m?.reason ?? null,
+        (f ?? m)!.source_url, (f ?? m)!.as_of);
+      refRows++;
+    }
+  }
   const seedVersion = `${today().replace(/-/g, '.')}+rubric.${defaultRubric.version}`;
   const insMeta = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
   insMeta.run('seed_version', seedVersion);
@@ -147,6 +166,7 @@ async function main() {
     `- Flags: ${seed.flags.length} ${JSON.stringify(count(seed.flags, (f) => f.authority))}`,
     `- Market rows: ${seed.market.length} ${JSON.stringify(count(seed.market, (m) => `${m.market} ${m.status}`))}`,
     `- With CAS: ${ings.filter((i) => i.cas_number).length}`,
+    `- Hazard index rows (for ingredients identified later): ${refRows} from ${seed.refs.length} list entries`,
     `- Prop 65 imported: ${p65 ? 'yes' : 'NO (manual file missing)'}; Health Canada hotlist imported: ${hotlist ? 'yes' : 'NO (manual file missing)'}`,
     '',
     `## Unmatched source entries (${seed.unmatched.length})`,

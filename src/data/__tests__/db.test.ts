@@ -1,33 +1,12 @@
 // Runs the app's data layer against real SQLite (node:sqlite), starting from the shipped seed.db.
-import { copyFileSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { analyse } from '../../pipeline';
 import { getPrefs, getProduct, ingredientStore, listScans, migrate, recordScan, recordUnknowns, saveProduct, updateScan } from '../db';
 import { MIGRATIONS } from '../schema';
-
-/** The subset of expo-sqlite's API that db.ts uses, over node:sqlite. */
-function fakeExpoDb(path: string): SQLiteDatabase {
-  const db = new DatabaseSync(path);
-  const api = {
-    execAsync: async (sql: string) => { db.exec(sql); },
-    getFirstAsync: async (sql: string, ...p: unknown[]) => db.prepare(sql).get(...(p as never[])) ?? null,
-    withTransactionAsync: async (fn: () => Promise<void>) => { db.exec('BEGIN'); try { await fn(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } },
-    getFirstSync: (sql: string, ...p: unknown[]) => db.prepare(sql).get(...(p as never[])) ?? null,
-    getAllSync: (sql: string, ...p: unknown[]) => db.prepare(sql).all(...(p as never[])),
-    runSync: (sql: string, ...p: unknown[]) => { const r = db.prepare(sql).run(...(p as never[])); return { lastInsertRowId: Number(r.lastInsertRowid), changes: Number(r.changes) }; },
-  };
-  return api as unknown as SQLiteDatabase;
-}
+import { seedCopy } from '../../test-utils/fakeExpoDb';
 
 describe('app database over the shipped seed', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'seed-'));
-  const path = join(dir, 'scanner.db');
-  copyFileSync(join(__dirname, '../../../assets/seed.db'), path);
-  const db = fakeExpoDb(path);
+  const db = seedCopy();
 
   it('migrates the bundled seed to the current schema', async () => {
     await migrate(db);

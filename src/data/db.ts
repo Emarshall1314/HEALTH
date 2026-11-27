@@ -179,3 +179,18 @@ export function getPrefs(db: SQLiteDatabase): Prefs {
   const r = db.getFirstSync<{ home_market: Market; avoid_list: string }>('SELECT home_market, avoid_list FROM user_prefs WHERE id = 1');
   return { homeMarket: r?.home_market ?? 'CA', avoidList: r ? (JSON.parse(r.avoid_list) as string[]) : [] };
 }
+
+// ---------------- settings ----------------
+
+export function getSetting(db: Pick<SQLiteDatabase, 'getFirstSync'>, key: string): string | null {
+  return db.getFirstSync<{ value: string }>('SELECT value FROM app_settings WHERE key = ?', key)?.value ?? null;
+}
+
+export function setSetting(db: Pick<SQLiteDatabase, 'runSync'>, key: string, value: string | null) {
+  if (value === null) db.runSync('DELETE FROM app_settings WHERE key = ?', key);
+  else db.runSync('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, value);
+}
+
+export function setHomeMarket(db: SQLiteDatabase, market: Market) {
+  db.runSync('UPDATE user_prefs SET home_market = ? WHERE id = 1', market);
+}

@@ -13,6 +13,7 @@ import Anthropic from '@anthropic-ai/sdk';
 
 import { normalizeName } from '../src/engine/normalize';
 import { defaultRubric } from '../src/engine/rubric';
+import { validateEvidence } from '../src/lookup/llm/validate';
 
 const MODEL = process.env.DRAFT_MODEL ?? 'claude-opus-5-5'; // kept in config, per the spec
 const DRAFTS = join(__dirname, 'data', 'drafts.jsonl');
@@ -129,15 +130,16 @@ async function main() {
   for (const row of todo) {
     try {
       const { input, seen } = await draftOne(client, row);
-      const flags = (input.flags as { source_url: string }[]).filter((f) => seen.has(f.source_url));
-      const dropped = (input.flags as unknown[]).length - flags.length;
+      // Same rules as the app: reputable, actually-retrieved sources only (src/lookup/llm/validate.ts).
+      const v = validateEvidence({ json: input, seenUrls: [...seen] });
+      const e = v.evidence;
       appendFileSync(DRAFTS, JSON.stringify({
         key: cacheKey(row.canonical_name), id: row.id, rubric_version: defaultRubric.version, model: MODEL,
-        summary: input.summary, history_of_use: input.history_of_use, evidence_level: input.evidence_level,
-        domains: input.domains, flags, drafted_at: new Date().toISOString(),
+        summary: e.summary, history_of_use: e.history_of_use, evidence_level: e.evidence_level,
+        domains: e.domains, flags: e.flags, drafted_at: new Date().toISOString(),
       }) + '\n');
       ok++;
-      console.log(`  ✓ ${row.canonical_name}: ${input.history_of_use}, ${input.evidence_level}, ${flags.length} flags${dropped ? ` (${dropped} uncited dropped)` : ''}`);
+      console.log(`  ✓ ${row.canonical_name}: ${e.history_of_use}, ${e.evidence_level}, ${e.flags.length} flags${v.dropped.length ? ` (${v.dropped.length} dropped: ${v.dropped.map((d) => d.why).join('; ')})` : ''}`);
     } catch (e) {
       if (e instanceof Anthropic.AuthenticationError) throw e;
       if (e instanceof Anthropic.RateLimitError) { console.warn('  rate limited; stopping. Re-run to continue.'); break; }

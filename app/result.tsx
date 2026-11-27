@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { recordScan, recordUnknowns, saveProduct, updateScan, type ScanSnapshot } from '../src/data/db';
+import { resolveInBackground, useResolving } from '../src/lookup/background';
 import { getDraft, resetDraft, updateDraft } from '../src/state/draft';
 import { ago, ConfidenceMeter, scoreColor, Section, SourceLink } from '../src/ui/bits';
 import { Button } from '../src/ui/Button';
@@ -16,6 +17,7 @@ const SOURCE_NAMES: Record<string, string> = { OFF: 'Open Food Facts', OBF: 'Ope
 
 export default function Result() {
   const { db, draft, useType, analysis: a } = useAnalysis();
+  const lookingUp = useResolving();
 
   // Save: the product (label text wins over database text), the scan snapshot, and the unknowns.
   useEffect(() => {
@@ -36,6 +38,7 @@ export default function Result() {
     if (d.scanId === undefined) {
       updateDraft({ scanId: recordScan(db, snapshot) });
       recordUnknowns(db, a.ingredients.unknowns);
+      if (a.ingredients.unknowns.length) resolveInBackground(db);
     } else {
       updateScan(db, d.scanId, snapshot);
     }
@@ -112,6 +115,8 @@ export default function Result() {
 
       <Section title="Ingredients in label order">
         <Text style={styles.small}>Grey = not in the database yet: unknown, not safe. Tap any ingredient for details.</Text>
+        {lookingUp && s.unknowns.length > 0 && <Text style={styles.small}>Looking up {s.unknowns.length} unknown ingredient{s.unknowns.length === 1 ? '' : 's'} online…</Text>}
+        {!lookingUp && s.unknowns.length > 0 && <Text style={styles.small}>{"Unknown ingredients are looked up again automatically when you're online."}</Text>}
         <View style={styles.chips}>
           {leaves.map((i, idx) => (
             <Pressable

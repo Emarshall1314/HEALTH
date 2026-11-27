@@ -11,7 +11,18 @@ export interface SeedIngredient extends Ingredient {
   sourceTags: string[];
 }
 
+/** A hazard-list entry kept whether or not it matched a seed ingredient, so the app can attach
+ * flags to ingredients it identifies later (online tier 2) by CAS number or name. */
+export interface HazardRef {
+  cas: string[];
+  names: string[];
+  eNumber?: string;
+  flag?: Omit<Flag, 'ingredient_id'>;
+  market?: Omit<MarketStatus, 'ingredient_id'>;
+}
+
 export class Seed {
+  refs: HazardRef[] = [];
   ingredients = new Map<string, SeedIngredient>();
   synonyms = new Map<string, Synonym>(); // key: text|ingredient
   flags: Flag[] = [];
@@ -97,6 +108,10 @@ export class Seed {
       if (id) return id;
     }
     return undefined;
+  }
+
+  addRef(r: HazardRef) {
+    this.refs.push({ ...r, cas: r.cas.map((c) => extractCas(c)).filter((c): c is string => !!c), names: r.names.filter((n) => n.trim().length > 2) });
   }
 
   addFlag(f: Flag) {

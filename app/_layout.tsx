@@ -1,23 +1,42 @@
 import { router, Stack } from 'expo-router';
-import { Pressable, Text } from 'react-native';
-import { SQLiteProvider } from 'expo-sqlite';
+import { AppState, Pressable, Text, View } from 'react-native';
+import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
+import { useEffect } from 'react';
 
 import { DB_NAME, migrate } from '../src/data/db';
+import { resolveInBackground } from '../src/lookup/background';
 import { colors } from '../src/ui/theme';
+
+/** Looks up unknown ingredients whenever the app opens or comes back to the foreground. */
+function BackgroundResolver() {
+  const db = useSQLiteContext();
+  useEffect(() => {
+    resolveInBackground(db);
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') resolveInBackground(db); });
+    return () => sub.remove();
+  }, [db]);
+  return null;
+}
 
 export default function RootLayout() {
   return (
     // First launch copies the bundled seed database; later launches open the existing file.
     <SQLiteProvider databaseName={DB_NAME} assetSource={{ assetId: require('../assets/seed.db') }} onInit={migrate}>
+      <BackgroundResolver />
       <Stack screenOptions={{ headerStyle: { backgroundColor: colors.bg }, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen
           name="index"
           options={{
             title: 'Scan',
             headerRight: () => (
-              <Pressable onPress={() => router.push('/history')} accessibilityRole="button" hitSlop={10}>
-                <Text style={{ color: colors.accent, fontSize: 16, fontWeight: '600' }}>History</Text>
-              </Pressable>
+              <View style={{ flexDirection: 'row', gap: 18 }}>
+                <Pressable onPress={() => router.push('/history')} accessibilityRole="button" hitSlop={10}>
+                  <Text style={{ color: colors.accent, fontSize: 16, fontWeight: '600' }}>History</Text>
+                </Pressable>
+                <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" hitSlop={10}>
+                  <Text style={{ color: colors.accent, fontSize: 16, fontWeight: '600' }}>Settings</Text>
+                </Pressable>
+              </View>
             ),
           }}
         />
@@ -29,6 +48,8 @@ export default function RootLayout() {
         <Stack.Screen name="explain" options={{ title: 'How it was calculated' }} />
         <Stack.Screen name="ingredient" options={{ title: 'Ingredient' }} />
         <Stack.Screen name="history" options={{ title: 'History' }} />
+        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen name="ai-entries" options={{ title: 'AI-assessed ingredients' }} />
       </Stack>
     </SQLiteProvider>
   );

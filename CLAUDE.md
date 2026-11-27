@@ -28,4 +28,7 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
 - Camera: `expo-camera` (SDK-matched, ML Kit barcode scanning on Android) instead of react-native-vision-camera.
 - OCR: `@infinitered/react-native-mlkit-text-recognition`. It gives no per-word confidence, so the review screen highlights words that failed to match instead.
 - Multi-language labels: section buttons instead of drag-to-select.
-- The owner does not review entries: nothing may depend on manual curation.
+- The owner does not review entries: nothing may depend on manual curation. AI-assessed entries are used directly
+  (provisional, labelled "AI-assessed"); the spec's review queue is a read-only list with a "don't use" option.
+- AI is provider-agnostic (Anthropic, OpenAI, Gemini, any OpenAI-compatible endpoint) over plain HTTP; see src/lookup/llm.
+  All answers pass src/lookup/llm/validate.ts: reputable, actually-retrieved sources only. Cached 90 days (AI_REFRESH_DAYS).
