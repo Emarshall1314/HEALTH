@@ -33,7 +33,8 @@ function coversUse(statusUse: MarketUse, productUse: MarketUse): boolean {
   return statusUse === 'any' || statusUse === productUse;
 }
 
-function isInEffect(ms: MarketStatus, today: string): boolean {
+function isInEffect(ms: MarketStatus, today: string, rubric: Rubric): boolean {
+  if (rubric.market_rules.phase_out_counts_as_ban && (ms.status === 'banned' || ms.status === 'phasing out')) return true;
   if (ms.status === 'banned') return !ms.effective_date || ms.effective_date <= today;
   if (ms.status === 'phasing out') return !!ms.effective_date && ms.effective_date <= today;
   return false;
@@ -89,7 +90,7 @@ export function scoreIngredient(
 
   // ---- market status ----
   let homeBan: MarketStatus | undefined;
-  let bannedElsewhere = false;
+  let marketSeverity: Severity = 'none';
   const markets = store.marketStatusFor(ingredient.id);
   const homeAllowsOrSilent = !markets.some(
     (m) => isHomeMarket(m.market, ctx.homeMarket) && coversUse(m.use, productUse) && m.status !== 'allowed',
@@ -97,17 +98,21 @@ export function scoreIngredient(
   for (const ms of markets) {
     if (!coversUse(ms.use, productUse)) continue;
     if (isHomeMarket(ms.market, ctx.homeMarket)) {
-      if (isInEffect(ms, ctx.today)) homeBan = ms;
+      if (isInEffect(ms, ctx.today, rubric)) homeBan = ms;
       continue;
     }
     if (rubric.market_rules.elsewhere.statuses.includes(ms.status) && homeAllowsOrSilent) {
-      bannedElsewhere = true;
+      marketSeverity = maxSeverity(marketSeverity, rubric.market_rules.elsewhere.severity, rubric);
       const r = rubric.market_rules.elsewhere;
       pens.push({
         kind: 'penalty', value: -r.penalty, endpoint: r.endpoint,
-        reason: `${ms.status === 'banned' ? 'Banned' : 'Being phased out'} in ${ms.market} (${ms.use})`,
+        reason: `${ms.status === 'banned' ? 'Banned' : `Being phased out${ms.effective_date ? ` by ${ms.effective_date}` : ''}`} in ${ms.market} (${ms.use})`,
         source_url: ms.source_url, as_of: ms.as_of, ruleId: 'market_elsewhere',
-        severity: r.severity, blocksBonus: true,
+        severity: 'none', blocksBonus: true,
+      });
+      concerns.push({
+        ruleId: 'market_elsewhere', label: `${ms.status === 'banned' ? 'banned' : 'being phased out'} in ${ms.market}`,
+        severity: r.severity, endpoint: r.endpoint, source_url: ms.source_url, as_of: ms.as_of,
       });
     }
   }
@@ -135,23 +140,18 @@ export function scoreIngredient(
   score = Math.max(0, score);
 
   // ---- severity ----
+  // Flag severities step down for rinse-off; bans (here or elsewhere) never do.
   let severity: Severity = 'none';
   for (const p of pens) severity = maxSeverity(severity, p.severity, rubric);
-  const esc = rubric.market_rules.escalation;
-  if (
-    esc.and_banned_elsewhere && bannedElsewhere &&
-    pens.some((p) => p.endpoint === esc.when_endpoint && p.severity === esc.when_severity)
-  ) {
-    severity = maxSeverity(severity, esc.to, rubric);
-  }
   if (rinseOff) severity = stepDown(severity, rubric.rinse_off.severity_steps_down, rubric);
+  severity = maxSeverity(severity, marketSeverity, rubric);
 
   if (homeBan) {
     const hb = rubric.market_rules.home_ban;
     score = Math.min(score, hb.score_cap);
     steps.push({
       kind: 'cap', value: hb.score_cap, endpoint: hb.endpoint,
-      reason: `${hb.label} (${homeBan.market}, ${homeBan.use}): ${homeBan.reason}`,
+      reason: `${hb.label} (${homeBan.market}, ${homeBan.use}${homeBan.status === 'phasing out' && homeBan.effective_date ? `, from ${homeBan.effective_date}` : ''}): ${homeBan.reason}`,
       source_url: homeBan.source_url, as_of: homeBan.as_of, ruleId: 'home_ban',
     });
     concerns.push({
@@ -180,7 +180,7 @@ export function bannedElsewhereNotes(
   const notes: BannedElsewhereNote[] = [];
   for (const ms of all) {
     if (ms.status === 'allowed') continue;
-    if (isHomeMarket(ms.market, ctx.homeMarket) && ms.status !== 'phasing out') continue; // home ban = critical flag, not a note
+    if (isHomeMarket(ms.market, ctx.homeMarket)) continue; // a ban where you live is a critical flag, not a note
     const covers = coversUse(ms.use, productUse);
     const what = ms.status === 'phasing out'
       ? `being phased out in ${ms.market} ${describeUse(ms.use)}${ms.effective_date ? ` by ${ms.effective_date}` : ''}`

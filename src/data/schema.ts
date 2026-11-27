@@ -97,7 +97,7 @@ export const MIGRATIONS: string[] = [
     avoid_list TEXT NOT NULL DEFAULT '[]',
     sensitivities TEXT NOT NULL DEFAULT '[]',
     score_overrides TEXT NOT NULL DEFAULT '{}',
-    home_market TEXT NOT NULL DEFAULT 'US'
+    home_market TEXT NOT NULL DEFAULT 'CA'
   );
   INSERT INTO user_prefs (id) VALUES (1);
   `,

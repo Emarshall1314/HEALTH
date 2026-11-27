@@ -8,7 +8,7 @@ import { positionWeights, scoreProduct } from '../scoreProduct';
 import type { ScoringContext, UseType } from '../types';
 
 const store = new MemoryStore(testStoreData);
-const ctx = (useType: UseType, homeMarket: ScoringContext['homeMarket'] = 'US'): ScoringContext =>
+const ctx = (useType: UseType, homeMarket: ScoringContext['homeMarket'] = 'CA'): ScoringContext =>
   ({ useType, homeMarket, today: '2026-11-27' });
 const ing = (id: string) => store.getIngredient(id)!;
 const product = (text: string, c: ScoringContext, prefs = {}) =>
@@ -25,10 +25,10 @@ describe('scoreIngredient', () => {
     expect(s.concerns).toEqual([]);
   });
 
-  it('titanium dioxide in food: EU ban counts as banned-elsewhere (-15), no cap', () => {
+  it('titanium dioxide in food: EU ban is a heavy downgrade (-40, high) for a Canadian user', () => {
     const s = scoreIngredient(ing('titanium_dioxide'), store, ctx('ingested'));
-    expect(s.score).toBe(70);
-    expect(s.severity).toBe('none');
+    expect(s.score).toBe(45);
+    expect(s.severity).toBe('high');
   });
 
   it('titanium dioxide in food for an EU user: home ban caps at 10, critical', () => {
@@ -45,16 +45,16 @@ describe('scoreIngredient', () => {
     expect(topical.severity).toBe('none');
   });
 
-  it('potassium bromate: possible carcinogen also banned elsewhere escalates to high', () => {
+  it('potassium bromate: IARC 2B plus banned elsewhere (penalties from different endpoints add)', () => {
     const s = scoreIngredient(ing('potassium_bromate'), store, ctx('ingested'));
     expect(s.severity).toBe('high');
-    expect(s.score).toBe(85 - 35 - 15);
+    expect(s.score).toBe(85 - 35 - 40);
   });
 
-  it('MIT leave-on: strong sensitizer is high; EU leave-on ban adds -15', () => {
+  it('MIT leave-on: strong sensitizer is high; EU leave-on ban adds -40', () => {
     const s = scoreIngredient(ing('mit'), store, ctx('leave-on'));
     expect(s.severity).toBe('high');
-    expect(s.score).toBe(85 - 15 - 15);
+    expect(s.score).toBe(85 - 15 - 40);
   });
 
   it('MIT rinse-off: severity steps down one tier, allergen penalty not halved', () => {
@@ -82,10 +82,17 @@ describe('scoreIngredient', () => {
     expect(scoreIngredient(prov, store, ctx('leave-on')).confidence).toBeCloseTo(0.72);
   });
 
-  it('Red No. 3 for a US user before 15 Jan 2027: phase-out not yet in effect', () => {
+  it('Red No. 3 for a US user: a scheduled ban counts as a ban before its date', () => {
+    const s = scoreIngredient(ing('red3'), store, ctx('ingested', 'US'));
+    expect(s.score).toBe(10);
+    expect(s.severity).toBe('critical');
+    expect(s.steps.find((x) => x.kind === 'cap')?.reason).toContain('from 2027-01-15');
+  });
+
+  it('Red No. 3 for a Canadian user: US phase-out is a heavy downgrade, same as a ban', () => {
     const s = scoreIngredient(ing('red3'), store, ctx('ingested'));
-    expect(s.score).toBe(85);
-    expect(scoreIngredient(ing('red3'), store, { ...ctx('ingested'), today: '2027-01-15' }).score).toBe(10);
+    expect(s.score).toBe(45);
+    expect(s.severity).toBe('high');
   });
 
   it('every step has a reason; every penalty has a source and date', () => {
@@ -135,9 +142,18 @@ describe('scoreProduct', () => {
     expect(r.score).toBe(59);
   });
 
-  it('weak-evidence market disagreement does not cap (titanium dioxide in food)', () => {
+  it('banned elsewhere caps the product at 49 (titanium dioxide in food)', () => {
     const r = product('Sugar, titanium dioxide', ctx('ingested'));
-    expect(r.cap).toBeUndefined();
+    expect(r.score).toBe(49);
+    expect(r.headline).toBe('Capped by Titanium dioxide: banned in EU.');
+  });
+
+  it('a ban elsewhere does not step down for rinse-off', () => {
+    const r = product('Water, Methylisothiazolinone', ctx('rinse-off'));
+    // EU bans MIT in leave-on only, so rinse-off is not covered: allergen steps down to moderate
+    expect(r.score).toBe(59);
+    const s = scoreIngredient(ing('titanium_dioxide'), store, { ...ctx('ingested') });
+    expect(s.severity).toBe('high');
   });
 
   it('banned-elsewhere notes always show, with the use named', () => {
@@ -149,14 +165,20 @@ describe('scoreProduct', () => {
     );
   });
 
-  it('home-market phase-outs show as a note with the date', () => {
+  it('phase-outs elsewhere show as a note with the date', () => {
     const r = product('Sugar, Red 3', ctx('ingested'));
     const note = r.bannedElsewhere.find((n) => n.status === 'phasing out');
-    expect(note?.text).toBe('Red No. 3: Being phased out in US food by 2027-01-15.');
+    expect(note?.text).toBe('Red No. 3: Being phased out in US food by 2027-01-15. Allowed where you are.');
+  });
+
+  it('a ban where you live is a critical flag, not a note', () => {
+    const r = product('Sugar, Red 3', ctx('ingested', 'US'));
+    expect(r.bannedElsewhere.find((n) => n.market === 'US')).toBeUndefined();
+    expect(r.score).toBe(39);
   });
 
   it('titanium dioxide note reads "allowed where you are" for a US user', () => {
-    const r = product('Sugar, titanium dioxide', ctx('ingested'));
+    const r = product('Sugar, titanium dioxide', ctx('ingested', 'US'));
     expect(r.bannedElsewhere[0].text).toBe('Titanium dioxide: Banned in EU food. Allowed where you are.');
   });
 

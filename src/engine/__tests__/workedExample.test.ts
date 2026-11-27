@@ -7,7 +7,7 @@ import { scoreProduct } from '../scoreProduct';
 import type { ScoringContext } from '../types';
 
 const store = new MemoryStore(testStoreData);
-const ctx: ScoringContext = { useType: 'leave-on', homeMarket: 'US', today: '2026-11-27' };
+const ctx: ScoringContext = { useType: 'leave-on', homeMarket: 'CA', today: '2026-11-27' };
 const label = 'Ingredients: Water (Aqua), Glycerin, Cetearyl Alcohol, Fragrance (Parfum), Phenoxyethanol, BHA.';
 
 describe('worked example: leave-on moisturizer', () => {

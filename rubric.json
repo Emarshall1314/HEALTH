@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "All scoring numbers live here. Changing this file and bumping version re-scores everything.",
 
   "bands": [
@@ -45,8 +45,8 @@
 
   "market_rules": {
     "home_ban": { "endpoint": "regulatory", "score_cap": 10, "severity": "critical", "label": "banned for this use where you are" },
-    "elsewhere": { "endpoint": "regulatory", "penalty": 15, "severity": "none", "statuses": ["banned", "phasing out"], "label": "banned or restricted in another major market" },
-    "escalation": { "when_severity": "moderate", "when_endpoint": "cancer", "and_banned_elsewhere": true, "to": "high" }
+    "elsewhere": { "endpoint": "regulatory", "penalty": 40, "severity": "high", "statuses": ["banned", "phasing out"], "label": "banned in another major market" },
+    "phase_out_counts_as_ban": true
   },
 
   "severity_order": ["none", "low", "moderate", "high", "critical"],

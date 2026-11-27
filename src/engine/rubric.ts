@@ -29,7 +29,8 @@ export interface Rubric {
   market_rules: {
     home_ban: { endpoint: string; score_cap: number; severity: Severity; label: string };
     elsewhere: { endpoint: string; penalty: number; severity: Severity; statuses: string[]; label: string };
-    escalation: { when_severity: Severity; when_endpoint: string; and_banned_elsewhere: boolean; to: Severity };
+    /** Scheduled bans are treated exactly like bans in force, in every market. */
+    phase_out_counts_as_ban: boolean;
   };
   severity_order: Severity[];
   severity_caps: Partial<Record<Severity, number>>;

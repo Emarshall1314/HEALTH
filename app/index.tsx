@@ -12,7 +12,7 @@ export default function Home() {
   const [dbStatus, setDbStatus] = useState('opening database…');
   const store = new MemoryStore(testStoreData);
   const result = scoreProduct(match(parse(LABEL).items, store), store, {
-    useType: 'leave-on', homeMarket: 'US', today: new Date().toISOString().slice(0, 10),
+    useType: 'leave-on', homeMarket: 'CA', today: new Date().toISOString().slice(0, 10),
   });
 
   useEffect(() => {
