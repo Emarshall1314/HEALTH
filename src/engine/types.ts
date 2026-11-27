@@ -96,13 +96,16 @@ export interface ParseResult {
 
 // ---------- matching ----------
 
-export type MatchMethod = 'exact' | 'e-number' | 'ci-number' | 'cas' | 'fuzzy';
+/** 'variant' = exact match after dropping plurals, preparation words or slash alternatives (tier 1). */
+export type MatchMethod = 'exact' | 'e-number' | 'ci-number' | 'cas' | 'variant' | 'fuzzy';
 
 export interface MatchResult {
   item: ParsedItem;
   ingredient?: Ingredient;
   method?: MatchMethod;
   similarity?: number;
+  /** For variant/fuzzy matches: the name it was matched as, shown as "matched as …". */
+  matchedAs?: string;
   /** Fuzzy below threshold: shown to the user to confirm. Not scored. */
   uncertain?: { candidate: Ingredient; similarity: number };
   children: MatchResult[];

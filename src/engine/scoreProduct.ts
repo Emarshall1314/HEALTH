@@ -17,12 +17,18 @@ export function positionWeights(n: number, total = 1): number[] {
   return raw.map((w) => (w / sum) * total);
 }
 
+function anyMatched(ms: MatchResult[]): boolean {
+  return ms.some((m) => !!m.ingredient || anyMatched(m.children));
+}
+
 /** Flatten to leaf items; children split their parent's weight by position. */
 function flatten(matches: MatchResult[], total: number, out: ProductItemResult[]) {
   const weights = positionWeights(matches.length, total);
   matches.forEach((m, i) => {
-    // A parent that itself matched an ingredient (e.g. "lecithin (soy)") is scored as itself.
-    if (m.children.length > 0 && !m.ingredient) {
+    // Children are what get scored ("chocolate (sugar, cocoa butter)"), so a sub-ingredient like
+    // potassium bromate inside "enriched flour (…)" is never hidden by the parent matching.
+    // Only when no child is recognised does a matched parent stand in ("water (aqua)" either way).
+    if (m.children.length > 0 && (anyMatched(m.children) || !m.ingredient)) {
       out.push({ name: m.item.name, weight: 0, match: m, isParent: true });
       flatten(m.children, weights[i], out);
     } else {

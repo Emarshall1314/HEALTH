@@ -16,12 +16,17 @@
     "react-native-screens": "~4.30.1"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.11",
     "@types/react": "~19.3.0",
+    "csv-parse": "^7.0.3",
     "eslint": "^9.39.5",
     "eslint-config-expo": "^58.0.4",
+    "exceljs": "^4.4.0",
     "jest": "^30.5.2",
     "ts-jest": "^29.4.15",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -31,7 +36,12 @@
     "web": "expo start --web",
     "test": "jest",
     "lint": "expo lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "seed": "NODE_USE_ENV_PROXY=1 tsx tools/build-seed.ts",
+    "seed:check": "tsx tools/check-fixtures.ts",
+    "seed:draft": "NODE_USE_ENV_PROXY=1 tsx tools/draft.ts",
+    "seed:review": "tsx tools/review.ts",
+    "seed:bundle": "cp tools/out/seed.db assets/seed.db && echo bundled assets/seed.db"
   },
   "private": true
 }

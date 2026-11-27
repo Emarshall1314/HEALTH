@@ -1,1 +1,49 @@
-Phase 2+ — see SPEC.md build plan.
+# Seed pipeline
+
+Builds `tools/out/seed.db`, the ingredient database the app ships with. Runs on a computer, never in the app.
+Downloads are cached in `tools/cache/`, so a rebuild after the first run is quick and offline.
+
+```bash
+npm run seed                 # build (add --food 1500 --beauty 1300 to change how many ingredients)
+npm run seed:check           # Phase 2 done-when: >=2000 ingredients, >=90% fixture match, all flags sourced
+npm run seed:draft -- --limit 200   # optional: AI drafts summaries/evidence levels (needs ANTHROPIC_API_KEY, costs money)
+npm run seed:review -- export       # writes tools/out/review.csv, most-used entries first
+npm run seed:review -- import tools/out/review.csv   # saves your decisions to tools/data/curated.csv
+```
+
+After a rebuild, `tools/out/report.md` lists counts and the hazard-list substances that matched nothing.
+
+## Steps (SPEC.md "Seeding the database")
+
+| Step | What | Where |
+|---|---|---|
+| 1. Pick | All E-number additives, plus the most-used food and personal-care ingredients from the Open Food Facts / Open Beauty Facts taxonomies. Usage counts come from OFF/OBF facets, or (when OFF has facets switched off) from the 3,000 most-scanned products, Canadian ones first. Names in en/fr/es/de/it/nl/pt plus OFF's synonym lists become synonyms. | `sources/taxonomies.ts` |
+| 1b. CAS | PubChem fills CAS numbers for additives, accepted only when PubChem's synonyms confirm the E-number. | `sources/pubchem.ts` |
+| 2. Flags | IARC (Group 1/2A/2B), EU CosIng Annex II (banned) and III–VI (limits, fragrance allergens, rinse-off-only), EU endocrine-disruptor lists I–III, FDA delisted colors, Prop 65 and the Health Canada hotlist (manual files, below), and `data/market_status.csv`. Matched on CAS first, names second. | `sources/hazards.ts` |
+| 3. Draft | Claude with web search writes summary, history of use and evidence level, plus flags it can cite from its search results. Uncited flags are dropped. Results are provisional. | `draft.ts` → `data/drafts.jsonl` |
+| 4. Score | The app's own engine scores every entry (ingested and topical, home market Canada). | `build-seed.ts` |
+| 5. Review | CSV round-trip. Curated entries are applied last on every build and never overwritten. | `review.ts` → `data/curated.csv` |
+| 6. Bundle | `seed.db` with a `meta` table holding `seed_version`, `rubric_version`, `built_at`. | `tools/out/seed.db` |
+
+## Files you download by hand
+
+These two sites block automated downloads, so the pipeline doesn't try to get around that. Save them yourself into `tools/manual/` and rebuild:
+
+| File | From |
+|---|---|
+| `tools/manual/p65chemicalslist.csv` | [OEHHA Prop 65 list](https://oehha.ca.gov/proposition-65/proposition-65-list), the "CSV" download link |
+| `tools/manual/hotlist.html` | [Health Canada Cosmetic Ingredient Hotlist](https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/cosmetic-ingredient-hotlist-prohibited-restricted-ingredients/hotlist.html), saved with your browser's "Save page as… (HTML only)" |
+
+The hotlist parser was written without seeing the saved page, so check the "Health Canada hotlist" line in the build output after adding it.
+
+## Hand-maintained data (`tools/data/`)
+
+- `market_status.csv`: bans and phase-outs that no machine-readable source covers (EU E171 ban, US Red No. 3 and BVO, California AB 418, …). Each row has a source URL and an `as_of` date. **All are provisional until you review them.**
+- `iarc_routes.csv`: IARC entries whose evidence is for one route only (titanium dioxide and carbon black are about inhaled dust; ethanol is about drinking).
+- `curated.csv`: your review decisions. Written by `review.ts`.
+- `drafts.jsonl`: AI drafts. Written by `draft.ts`.
+
+## Not covered yet
+
+- UK, Australia/New Zealand and Japan status lists: no machine-readable sources found yet. SPEC.md says the AI step fills these gaps with cited, provisional entries.
+- Canada's Lists of Permitted Food Additives: only "allowed" rows, which don't change any score, so skipped for now.

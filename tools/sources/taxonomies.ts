@@ -1,0 +1,199 @@
+// Step 1: pick the ingredients. Open Food Facts + Open Beauty Facts taxonomies, ranked by
+// how many products use each ingredient (OFF/OBF facet counts).
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { CACHE_DIR, fetchJson } from '../lib/fetch';
+import { Seed, type SeedIngredient } from '../lib/model';
+
+type Lang = Record<string, string>;
+interface TaxEntry {
+  name?: Lang; parents?: string[]; wikidata?: Lang; e_number?: Lang; additives_classes?: Lang;
+  ciqual_food_code?: Lang; efsa_evaluation?: Lang; cas?: Lang; inci_functions?: Lang; cosing?: Lang;
+}
+type Taxonomy = Record<string, TaxEntry>;
+interface Facets { tags: { id: string; products: number; known?: number }[] }
+
+export const OFF_SOURCE = 'https://world.openfoodfacts.org';
+export const OBF_SOURCE = 'https://world.openbeautyfacts.org';
+
+const KEEP_LANGS = ['en', 'fr', 'es', 'de', 'it', 'nl', 'pt'];
+const UNDISCLOSED = new Set([
+  'en:flavouring', 'en:natural-flavouring', 'en:artificial-flavouring', 'en:natural-and-artificial-flavouring',
+  'en:fragrance', 'en:parfum', 'en:perfume', 'en:aroma',
+]);
+
+export interface SelectionOptions { foodCount: number; beautyCount: number }
+
+async function facets(base: string, pages: number): Promise<Map<string, number> | null> {
+  const counts = new Map<string, number>();
+  for (let p = 1; p <= pages; p++) {
+    const url = p === 1 ? `${base}/facets/ingredients.json` : `${base}/facets/ingredients/${p}.json`;
+    try {
+      const f = await fetchJson<Facets>(url, { retries: 3, minDelayMs: 1200 });
+      for (const t of f.tags) counts.set(t.id, (counts.get(t.id) ?? 0) + t.products);
+    } catch (e) {
+      console.warn(`  facets unavailable at ${url}: ${(e as Error).message}`);
+      return p === 1 ? null : counts;
+    }
+  }
+  return counts;
+}
+
+interface SearchPage { products: { ingredients_tags?: string[] }[] }
+
+const COUNTS_FILE = join(CACHE_DIR, 'off_sample_counts.json');
+
+async function sampleCounts(): Promise<Map<string, number>> {
+  // Reuse the last sample: OFF throttles repeat searches, and the ranking barely moves day to day.
+  if (existsSync(COUNTS_FILE)) return new Map(Object.entries(JSON.parse(readFileSync(COUNTS_FILE, 'utf8'))));
+  const counts = new Map<string, number>();
+  const plan: [string, number][] = [['&countries_tags=en:canada', 20], ['', 10]];
+  for (const [filter, pages] of plan) {
+    for (let p = 1; p <= pages; p++) {
+      const url = `${OFF_SOURCE}/api/v2/search?fields=ingredients_tags&page_size=100&page=${p}&sort_by=unique_scans_n${filter}`;
+      try {
+        const res = await fetchJson<SearchPage>(url, { minDelayMs: 6500, retries: 3 });
+        for (const prod of res.products) for (const t of new Set(prod.ingredients_tags ?? [])) counts.set(t, (counts.get(t) ?? 0) + 1);
+      } catch (e) {
+        console.warn(`  search page failed: ${(e as Error).message}`);
+      }
+    }
+  }
+  writeFileSync(COUNTS_FILE, JSON.stringify(Object.fromEntries(counts)));
+  return counts;
+}
+
+const tagSlug = (tag: string) => tag.replace(/^[a-z]{2}:/, '');
+const first = (v?: Lang) => (v ? (v.en ?? Object.values(v)[0]) : undefined);
+const cleanAdditiveName = (n: string) => n.replace(/^e\s?\d{3,4}[a-z]*\s*[-–]\s*/i, '').trim();
+
+function names(entry: TaxEntry): [string, string][] {
+  return Object.entries(entry.name ?? {}).filter(([l]) => KEEP_LANGS.includes(l));
+}
+
+export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
+  console.log('Taxonomies: downloading');
+  const offIng = await fetchJson<Taxonomy>('https://static.openfoodfacts.org/data/taxonomies/ingredients.json');
+  const offAdd = await fetchJson<Taxonomy>('https://static.openfoodfacts.org/data/taxonomies/additives.json');
+  const obfIng = await fetchJson<Taxonomy>('https://static.openbeautyfacts.org/data/taxonomies/ingredients.json');
+
+  console.log('Taxonomies: ranking by product counts');
+  let offCounts = await facets(OFF_SOURCE, 20);
+  if (!offCounts) {
+    // OFF sheds load by turning facets off. Fall back to counting ingredients across the most-scanned
+    // products, Canadian ones first (home market). Search is limited to 10 requests/minute.
+    console.warn('  OFF facets down: sampling popular products via the search API (a few minutes)');
+    offCounts = await sampleCounts();
+  }
+  const obfCounts = (await facets(OBF_SOURCE, 20)) ?? new Map<string, number>();
+
+  // ---- food additives: all with an E-number ----
+  for (const [tag, e] of Object.entries(offAdd)) {
+    const num = first(e.e_number);
+    if (!num) continue;
+    const eNumber = `E${num.toUpperCase()}`;
+    const canonical = cleanAdditiveName(e.name?.en ?? eNumber);
+    const ing = seed.add(base({
+      id: eNumber.toLowerCase(), canonical_name: canonical, e_number: eNumber, category: cls(e.additives_classes) ?? 'additive',
+      domains: 'food', history_of_use: 'long_commercial', evidence_level: e.efsa_evaluation ? 'moderate' : 'none',
+      wikidata: first(e.wikidata), frequency: offCounts.get(tag) ?? 0, sourceTags: [tag],
+    }));
+    seed.addSynonym(eNumber, ing.id, 'E-number');
+    for (const [lang, n] of names(e)) seed.addSynonym(cleanAdditiveName(n), ing.id, lang === 'en' ? 'common' : 'other-language', lang);
+  }
+
+  // ---- food ingredients: top N by use ----
+  const foodTags = Object.keys(offIng)
+    .filter((t) => offIng[t].name?.en)
+    .sort((a, b) => (offCounts!.get(b) ?? 0) - (offCounts!.get(a) ?? 0))
+    .slice(0, opts.foodCount);
+  for (const t of UNDISCLOSED) if (offIng[t] && !foodTags.includes(t)) foodTags.push(t);
+  for (const tag of foodTags) {
+    const e = offIng[tag];
+    const num = first(e.e_number);
+    const ing = seed.add(base({
+      id: tagSlug(tag), canonical_name: e.name!.en, category: cls(e.additives_classes) ?? 'food',
+      ...(num && { e_number: `E${num.toUpperCase()}` }),
+      domains: 'food',
+      // Plain foods with a CIQUAL composition entry are treated as traditional; the drafting step refines this.
+      history_of_use: e.ciqual_food_code && !num ? 'traditional' : 'long_commercial',
+      evidence_level: e.ciqual_food_code && !num ? 'moderate' : 'none',
+      wikidata: first(e.wikidata), frequency: offCounts.get(tag) ?? 0, sourceTags: [tag],
+      undisclosed_mixture: UNDISCLOSED.has(tag) || undefined,
+    }));
+    for (const [lang, n] of names(e)) seed.addSynonym(n, ing.id, lang === 'en' ? 'common' : 'other-language', lang);
+  }
+
+  // ---- personal-care ingredients: top N by use ----
+  const beautyTags = Object.keys(obfIng)
+    .filter((t) => obfIng[t].name?.en)
+    .sort((a, b) => (obfCounts.get(b) ?? 0) - (obfCounts.get(a) ?? 0))
+    .slice(0, opts.beautyCount);
+  for (const t of UNDISCLOSED) if (obfIng[t] && !beautyTags.includes(t)) beautyTags.push(t);
+  for (const tag of beautyTags) {
+    const e = obfIng[tag];
+    const cas = first(e.cas)?.trim();
+    const ing = seed.add(base({
+      id: tagSlug(tag), canonical_name: titleCase(e.name!.en), inci_name: e.name!.en.toUpperCase(),
+      ...(cas && /^\d{2,7}-\d{2}-\d$/.test(cas) && { cas_number: cas }),
+      category: cls(e.inci_functions) ?? 'cosmetic ingredient', domains: 'topical',
+      history_of_use: 'long_commercial', evidence_level: e.cosing ? 'limited' : 'none',
+      wikidata: first(e.wikidata), frequency: obfCounts.get(tag) ?? 0, sourceTags: [tag],
+      undisclosed_mixture: UNDISCLOSED.has(tag) || undefined,
+    }));
+    for (const [lang, n] of names(e)) seed.addSynonym(n, ing.id, lang === 'en' ? 'INCI' : 'other-language', lang);
+  }
+
+  await offSynonyms(seed, 'ingredients', foodTags);
+  await offSynonyms(seed, 'additives', Object.keys(offAdd).filter((t) => offAdd[t].e_number));
+  // Some additives are named only by their code in the taxonomy ("E924"). Use the longest English synonym instead.
+  for (const ing of seed.ingredients.values()) {
+    if (!/^e\s?\d/i.test(ing.canonical_name)) continue;
+    const better = [...seed.synonyms.values()]
+      .filter((x) => x.ingredient_id === ing.id && x.lang === 'en' && !/^e\s?\d/.test(x.text_normalized))
+      .sort((a, b) => b.text_normalized.length - a.text_normalized.length)[0];
+    if (better) ing.canonical_name = better.text_normalized.charAt(0).toUpperCase() + better.text_normalized.slice(1);
+  }
+  console.log(`Taxonomies: ${seed.ingredients.size} ingredients, ${seed.synonyms.size} synonyms`);
+}
+
+/** The JSON taxonomy has one name per language; the API also returns the synonym lists. */
+async function offSynonyms(seed: Seed, tagtype: string, tags: string[]) {
+  for (const lc of ['en', 'fr']) {
+    for (let i = 0; i < tags.length; i += 80) {
+      const batch = tags.slice(i, i + 80);
+      const url = `${OFF_SOURCE}/api/v2/taxonomy?tagtype=${tagtype}&tags=${encodeURIComponent(batch.join(','))}&fields=name,synonyms&lc=${lc}`;
+      let res: Record<string, { synonyms?: Record<string, string[]> }>;
+      try {
+        res = await fetchJson(url, { minDelayMs: 700 });
+      } catch (e) {
+        console.warn(`  synonyms batch failed (${lc} ${i}): ${(e as Error).message}`);
+        continue;
+      }
+      for (const [tag, v] of Object.entries(res)) {
+        const id = seed.byTagId(tag);
+        if (!id) continue;
+        for (const s of v.synonyms?.[lc] ?? []) {
+          seed.addSynonym(tagtype === 'additives' ? cleanAdditiveName(s) : s, id, lc === 'en' ? 'common' : 'other-language', lc);
+        }
+      }
+    }
+  }
+}
+
+function cls(v?: Lang): string | undefined {
+  const s = first(v);
+  return s ? s.split(',')[0].trim().replace(/^en:/, '').replace(/-/g, ' ') : undefined;
+}
+
+function titleCase(s: string): string {
+  return s.toLowerCase().replace(/(^|[\s(/-])([a-z])/g, (_m, p, c) => p + c.toUpperCase());
+}
+
+function base(p: Omit<SeedIngredient, 'status' | 'origin'> & { undisclosed_mixture?: boolean }): SeedIngredient {
+  const out: SeedIngredient = { status: 'provisional', origin: 'seed', ...p };
+  if (!out.undisclosed_mixture) delete out.undisclosed_mixture;
+  if (out.undisclosed_mixture) out.evidence_level = 'none';
+  return out;
+}

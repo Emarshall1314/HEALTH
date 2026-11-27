@@ -125,6 +125,12 @@ describe('scoreProduct', () => {
     expect(salt.weight).toBeCloseTo(positionWeights(2)[1]);
   });
 
+  it('a matched parent never hides a flagged sub-ingredient (bromate in enriched flour)', () => {
+    const r = product('Wheat flour (flour, niacin, potassium bromate), water, salt', ctx('ingested'));
+    expect(r.items.find((i) => i.score?.ingredientId === 'potassium_bromate')).toBeDefined();
+    expect(r.score).toBe(49);
+  });
+
   it('a critical flag caps at 39 (ethanol in a drink)', () => {
     const r = product('Water, ethanol, sugar, natural flavors.', ctx('ingested'));
     expect(r.score).toBe(39);

@@ -1,0 +1,11 @@
+name,e_number,cas,market,use,status,effective_date,reason,source_url,as_of
+Titanium dioxide,E171,13463-67-7,EU,food,banned,2022-08-07,No longer authorised as a food additive: genotoxicity could not be ruled out (EFSA 2021),https://eur-lex.europa.eu/eli/reg/2022/63/oj,2026-11-27
+Potassium bromate,E924,7758-01-2,EU,food,banned,,Not on the EU list of authorised food additives,https://eur-lex.europa.eu/eli/reg/2008/1333/oj,2026-11-27
+Potassium bromate,E924,7758-01-2,US-CA,food,phasing out,2027-01-01,California Food Safety Act (AB 418),https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202320240AB418,2026-11-27
+Erythrosine,E127,16423-68-0,US,food,phasing out,2027-01-15,FDA revoked authorization of FD&C Red No. 3 in food,https://www.fda.gov/food/food-additives-petitions/fdc-red-no-3,2026-11-27
+Erythrosine,E127,16423-68-0,US-CA,food,phasing out,2027-01-01,California Food Safety Act (AB 418),https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202320240AB418,2026-11-27
+Brominated vegetable oil,E443,8016-94-2,US,food,banned,2024-08-02,FDA revoked the regulation authorizing BVO in food,https://www.fda.gov/food/food-additives-petitions/brominated-vegetable-oil-bvo,2026-11-27
+Brominated vegetable oil,E443,8016-94-2,EU,food,banned,,Not on the EU list of authorised food additives,https://eur-lex.europa.eu/eli/reg/2008/1333/oj,2026-11-27
+Brominated vegetable oil,E443,8016-94-2,US-CA,food,phasing out,2027-01-01,California Food Safety Act (AB 418),https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202320240AB418,2026-11-27
+Propylparaben,E216,94-13-3,EU,food,banned,,Removed from the EU list of authorised food additives (Directive 2006/52/EC),https://eur-lex.europa.eu/eli/dir/2006/52/oj,2026-11-27
+Propylparaben,E216,94-13-3,US-CA,food,phasing out,2027-01-01,California Food Safety Act (AB 418),https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202320240AB418,2026-11-27

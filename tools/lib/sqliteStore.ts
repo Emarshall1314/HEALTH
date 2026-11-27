@@ -1,0 +1,63 @@
+// IngredientStore over a synchronous SQLite handle (node:sqlite in tools; the app wraps expo-sqlite the same way).
+import { trigrams } from '../../src/engine/match';
+import type { Flag, Ingredient, IngredientStore, MarketStatus, Synonym } from '../../src/engine/types';
+
+export interface SyncDb {
+  prepare(sql: string): { all(...args: unknown[]): unknown[]; get(...args: unknown[]): unknown };
+}
+
+type Row = Record<string, unknown>;
+
+function toIngredient(r: Row | undefined): Ingredient | undefined {
+  if (!r) return undefined;
+  const out = { ...r, undisclosed_mixture: !!r.undisclosed_mixture } as unknown as Ingredient;
+  for (const k of Object.keys(out) as (keyof Ingredient)[]) if (out[k] === null) delete out[k];
+  return out;
+}
+
+export class SqliteStore implements IngredientStore {
+  private cache = new Map<string, Ingredient | undefined>();
+  constructor(private db: SyncDb) {}
+
+  getIngredient(id: string) {
+    if (!this.cache.has(id)) {
+      this.cache.set(id, toIngredient(this.db.prepare("SELECT * FROM ingredients WHERE id = ? AND status != 'rejected'").get(id) as Row));
+    }
+    return this.cache.get(id);
+  }
+  findExact(n: string) {
+    const r = this.db.prepare('SELECT ingredient_id FROM synonyms WHERE text_normalized = ? LIMIT 1').get(n) as Row | undefined;
+    return r ? this.getIngredient(r.ingredient_id as string) : undefined;
+  }
+  findByENumber(e: string) {
+    const r = this.db.prepare('SELECT id FROM ingredients WHERE e_number = ? LIMIT 1').get(e) as Row | undefined;
+    return r ? this.getIngredient(r.id as string) : undefined;
+  }
+  findByCI(ci: string) {
+    const r = this.db.prepare("SELECT ingredient_id FROM synonyms WHERE type = 'CI' AND replace(upper(text_normalized), ' ', '') = ? LIMIT 1").get(ci) as Row | undefined;
+    return r ? this.getIngredient(r.ingredient_id as string) : this.findExact(`ci ${ci.slice(2)}`);
+  }
+  findByCas(cas: string) {
+    const r = this.db.prepare('SELECT id FROM ingredients WHERE cas_number = ? LIMIT 1').get(cas) as Row | undefined;
+    return r ? this.getIngredient(r.id as string) : undefined;
+  }
+  /** FTS5 trigram index narrows to names sharing trigrams; the matcher scores them. */
+  fuzzyCandidates(n: string): Synonym[] {
+    const grams = [...trigrams(n)].map((g) => g.trim()).filter((g) => g.length === 3 && !g.includes('"'));
+    if (!grams.length) return [];
+    const q = [...new Set(grams)].map((g) => `"${g}"`).join(' OR ');
+    try {
+      return this.db.prepare('SELECT text_normalized, ingredient_id FROM synonyms_fts WHERE synonyms_fts MATCH ? ORDER BY rank LIMIT 60').all(q) as Synonym[];
+    } catch {
+      return [];
+    }
+  }
+  flagsFor(id: string) { return this.db.prepare('SELECT * FROM flags WHERE ingredient_id = ?').all(id) as Flag[]; }
+  marketStatusFor(id: string) {
+    return (this.db.prepare('SELECT * FROM market_status WHERE ingredient_id = ?').all(id) as Row[]).map((r) => {
+      const o = { ...r };
+      if (o.effective_date === null) delete o.effective_date;
+      return o as unknown as MarketStatus;
+    });
+  }
+}

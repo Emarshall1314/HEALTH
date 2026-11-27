@@ -23,6 +23,42 @@ export function trigramSimilarity(a: string, b: string): number {
   return shared / (ta.size + tb.size - shared);
 }
 
+// Preparation words that don't change what the substance is.
+const PREP = /\b(roasted|toasted|cooked|dried|dehydrated|pasteuri[sz]ed|cultured|fresh|raw|pure|squeezed|distilled|ground|chopped|sliced|diced|minced|crushed|whole|unbleached|bleached|enriched|refined|unrefined|cold[- ]pressed|virgin|extra virgin|natural)\b/g;
+
+function singular(word: string): string {
+  if (word.length <= 3 || /(ss|us|is|ous)$/.test(word)) return word;
+  if (word.endsWith('ies')) return word.slice(0, -3) + 'y';
+  if (/(oes|ches|shes|xes)$/.test(word)) return word.slice(0, -2);
+  if (word.endsWith('s')) return word.slice(0, -1);
+  return word;
+}
+
+/** Name variants to try for an exact hit after the literal name fails. Most specific first. */
+export function variants(key: string): string[] {
+  const out: string[] = [];
+  const push = (v: string) => {
+    const t = v.replace(/\s+/g, ' ').trim();
+    if (t.length >= 2 && t !== key && !out.includes(t)) out.push(t);
+  };
+  const parts = key.includes('/') ? key.split('/').map((p) => p.trim()) : [key];
+  for (const p of parts) {
+    push(p);
+    const sing = p.split(' ').map(singular).join(' ');
+    push(sing);
+    const bare = p.replace(PREP, ' ');
+    push(bare);
+    push(bare.split(' ').map(singular).join(' '));
+  }
+  return out;
+}
+
+/** Numbers in a name identify the substance (PEG-40 vs PEG-60, tripeptide-1 vs -38). */
+function sameNumbers(a: string, b: string): boolean {
+  const nums = (s: string) => (s.match(/\d+/g) ?? []).sort().join(',');
+  return nums(a) === nums(b);
+}
+
 export function matchOne(item: ParsedItem, store: IngredientStore, rubric: Rubric = defaultRubric): MatchResult {
   const children = item.children.map((c) => matchOne(c, store, rubric));
   const key = normalizeName(item.name);
@@ -47,15 +83,20 @@ export function matchOne(item: ParsedItem, store: IngredientStore, rubric: Rubri
     if (hit) return { ...base, ingredient: hit, method: 'cas' };
   }
 
-  let best: { id: string; sim: number } | undefined;
+  for (const v of variants(key)) {
+    const hit = store.findExact(v);
+    if (hit) return { ...base, ingredient: hit, method: 'variant', matchedAs: v };
+  }
+
+  let best: { id: string; sim: number; text: string } | undefined;
   for (const syn of store.fuzzyCandidates(key)) {
     const sim = trigramSimilarity(key, syn.text_normalized);
-    if (!best || sim > best.sim) best = { id: syn.ingredient_id, sim };
+    if (!best || sim > best.sim) best = { id: syn.ingredient_id, sim, text: syn.text_normalized };
   }
   if (best) {
     const ing = store.getIngredient(best.id);
-    if (ing && best.sim >= rubric.matching.fuzzy_threshold) {
-      return { ...base, ingredient: ing, method: 'fuzzy', similarity: best.sim };
+    if (ing && best.sim >= rubric.matching.fuzzy_threshold && sameNumbers(key, best.text)) {
+      return { ...base, ingredient: ing, method: 'fuzzy', similarity: best.sim, matchedAs: best.text };
     }
     if (ing && best.sim >= rubric.matching.fuzzy_candidate_floor) {
       return { ...base, uncertain: { candidate: ing, similarity: best.sim } };

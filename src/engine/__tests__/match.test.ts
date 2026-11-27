@@ -58,6 +58,21 @@ describe('match', () => {
     expect(choc.children.map((c) => c.ingredient?.id)).toEqual(['sugar', 'cocoa_butter']);
   });
 
+  it('plural and preparation-word variants match as tier 1, with "matched as"', () => {
+    const r = run('Cane sugars, Roasted salt, Eau/Aqua/Water');
+    expect(r.map((m) => [m.ingredient?.id, m.method, m.matchedAs])).toEqual([
+      ['sugar', 'variant', 'cane sugar'], ['salt', 'variant', 'salt'], ['water', 'variant', 'eau'],
+    ]);
+  });
+
+  it('never fuzzy-matches across different numbers (PEG-40 vs PEG-60)', () => {
+    const numbered = new MemoryStore({ ...testStoreData, ingredients: [...testStoreData.ingredients,
+      { id: 'peg60', canonical_name: 'PEG-60 hydrogenated castor oil', category: 'emulsifier', domains: 'topical', evidence_level: 'limited', history_of_use: 'long_commercial', status: 'curated', origin: 'seed' }] });
+    const [m] = match(parse('PEG-40 Hydrogenated Castor Oil').items, numbered);
+    expect(m.ingredient).toBeUndefined();
+    expect(m.uncertain?.candidate.id).toBe('peg60');
+  });
+
   it('trigram similarity behaves like pg_trgm', () => {
     expect(trigramSimilarity('glycerin', 'glycerin')).toBe(1);
     expect(trigramSimilarity('abc', 'xyz')).toBe(0);

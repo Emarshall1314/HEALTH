@@ -101,4 +101,8 @@ export const MIGRATIONS: string[] = [
   );
   INSERT INTO user_prefs (id) VALUES (1);
   `,
+  `
+  -- seed_version, rubric_version, built_at. Lets the app tell which data it has.
+  CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  `,
 ];
