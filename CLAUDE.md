@@ -1,0 +1,24 @@
+# Product Healthiness Scanner
+
+Personal Android-first Expo app that scores food and personal-care ingredients. Full spec: `SPEC.md`.
+Build one phase at a time (SPEC.md "Build plan") and stop for review when a phase's "done when" passes.
+
+## Hard rules
+- `src/engine` is pure TypeScript: deterministic, no React, no network, no LLM calls.
+- Every scoring number comes from `rubric.json`. Never hard-code one. Bump `version` when it changes.
+- Score and confidence are separate fields. No safety data means "unknown", never "safe".
+- Foods get two separate scores (ingredients and nutrition), never merged into one number.
+- Flags apply only to their route (oral / dermal / inhalation / any). Hazard is not risk: every flag carries a source URL and `as_of` date.
+- Local DB is the source of truth. Internet/LLM results are `provisional` and never overwrite `curated` entries.
+- The LLM gathers evidence with cited URLs; it never produces scores.
+- Target Android (Samsung Galaxy) first. Native camera modules need a development build, not Expo Go.
+
+## Layout
+- `app/` screens (expo-router) · `src/engine/` parse, normalize, match, score · `src/data/` SQLite
+- `src/lookup/` OFF/OBF, tier-2 sources, LLM · `src/scan/` barcode + OCR · `tools/` seed pipeline
+- `fixtures/` label texts and the test ingredient store · `rubric.json` scoring rules
+
+## Commands
+- `npm test` (Jest, engine only) · `npm run typecheck` · `npm run lint`
+- `EXPO_OFFLINE=1 npx expo install <pkg>` when api.expo.dev is unreachable
+- `npx expo run:android` builds and installs over USB

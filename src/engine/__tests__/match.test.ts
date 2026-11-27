@@ -1,0 +1,65 @@
+import { testStoreData } from '../../../fixtures/testStore';
+import { match, trigramSimilarity } from '../match';
+import { MemoryStore } from '../memoryStore';
+import { parse } from '../parse';
+
+const store = new MemoryStore(testStoreData);
+const run = (t: string) => match(parse(t).items, store);
+
+describe('match', () => {
+  it('exact synonym, INCI and other-language names', () => {
+    const r = run('Aqua, Glycerine, Butylated Hydroxyanisole');
+    expect(r.map((m) => [m.ingredient?.id, m.method])).toEqual([
+      ['water', 'exact'], ['glycerin', 'exact'], ['bha', 'exact'],
+    ]);
+  });
+
+  it('INCI slash forms', () => {
+    expect(run('Aqua/Water/Eau')[0].ingredient?.id).toBe('water');
+  });
+
+  it('E-number pattern', () => {
+    const r = run('E330, E 322, E-171');
+    expect(r.map((m) => [m.ingredient?.id, m.method])).toEqual([
+      ['citric_acid', 'e-number'], ['soy_lecithin', 'e-number'], ['titanium_dioxide', 'e-number'],
+    ]);
+  });
+
+  it('CI pattern', () => {
+    expect(run('CI77891')[0]).toMatchObject({ method: 'ci-number', ingredient: { id: 'titanium_dioxide' } });
+  });
+
+  it('CAS pattern', () => {
+    expect(run('Some name 122-99-6')[0]).toMatchObject({ method: 'cas', ingredient: { id: 'phenoxyethanol' } });
+  });
+
+  it('fuzzy >= 0.85 matches; below that is uncertain, not scored', () => {
+    const [good] = run('Methylisothiazolinon');
+    expect(good.method).toBe('fuzzy');
+    expect(good.ingredient?.id).toBe('mit');
+    expect(good.similarity).toBeGreaterThanOrEqual(0.85);
+
+    const [unsure] = run('Phenoxyethan0l');
+    expect(unsure.ingredient).toBeUndefined();
+    expect(unsure.uncertain?.candidate.id).toBe('phenoxyethanol');
+  });
+
+  it('undisclosed mixtures match their own entry', () => {
+    expect(run('Parfum/Fragrance, Natural Flavours').map((m) => m.ingredient?.id)).toEqual(['fragrance', 'natural_flavors']);
+  });
+
+  it('unknowns stay unknown', () => {
+    expect(run('Unobtainium')[0].ingredient).toBeUndefined();
+  });
+
+  it('children are matched too', () => {
+    const [choc] = run('chocolate (sugar, cocoa butter)');
+    expect(choc.ingredient).toBeUndefined();
+    expect(choc.children.map((c) => c.ingredient?.id)).toEqual(['sugar', 'cocoa_butter']);
+  });
+
+  it('trigram similarity behaves like pg_trgm', () => {
+    expect(trigramSimilarity('glycerin', 'glycerin')).toBe(1);
+    expect(trigramSimilarity('abc', 'xyz')).toBe(0);
+  });
+});

@@ -1,0 +1,133 @@
+import { labels } from '../../../fixtures/labels';
+import { extractCas, extractCI, extractENumber, normalize, normalizeName } from '../normalize';
+import { parse, splitTopLevel } from '../parse';
+
+const names = (t: string) => parse(t).items.map((i) => i.name);
+
+describe('normalize', () => {
+  it('lowercases, strips accents, standardizes punctuation', () => {
+    expect(normalize('Ingrédients : Farine de BLÉ ; Sucre  [Bio]*')).toBe('ingredients : farine de ble; sucre (bio)');
+  });
+  it('joins hyphenated line breaks', () => {
+    expect(normalize('emul-\nsifier')).toBe('emulsifier');
+  });
+  it('maps undisclosed-mixture conventions to one key', () => {
+    expect(normalizeName('Parfum/Fragrance')).toBe('fragrance');
+    expect(normalizeName('Natural Flavours')).toBe('natural flavors');
+    expect(normalizeName('natural flavoring')).toBe('natural flavors');
+  });
+  it('drops "organic" and footnote stars', () => {
+    expect(normalizeName('Organic cane sugar*')).toBe('cane sugar');
+  });
+});
+
+describe('identifier patterns', () => {
+  it.each([
+    ['E330', 'E330'], ['e 471', 'E471'], ['E-322', 'E322'], ['e160a(ii)', 'E160A'], ['e 150d', 'E150D'],
+    ['vitamin e', undefined], ['peg-100', undefined],
+  ])('E-number %s', (input, out) => expect(extractENumber(input)).toBe(out));
+
+  it('CI numbers', () => expect(extractCI('ci 77891')).toBe('CI77891'));
+  it('CAS with valid check digit', () => {
+    expect(extractCas('56-81-5')).toBe('56-81-5');
+    expect(extractCas('7732-18-5')).toBe('7732-18-5');
+    expect(extractCas('56-81-4')).toBeUndefined();
+  });
+});
+
+describe('parse', () => {
+  it('keeps parentheses together and nests children', () => {
+    const r = parse('chocolate (sugar, cocoa butter), salt');
+    expect(r.items).toHaveLength(2);
+    expect(r.items[0].name).toBe('chocolate');
+    expect(r.items[0].children.map((c) => c.name)).toEqual(['sugar', 'cocoa butter']);
+  });
+
+  it('removes headers, "may contain", allergen advice', () => {
+    const r = parse('Ingredients: Oats (94%), Honey (6%). May contain nuts and sesame. Allergy advice: see bold.');
+    expect(r.items.map((i) => [i.name, i.percent])).toEqual([['oats', 94], ['honey', 6]]);
+    expect(r.mayContain).toEqual(['nuts', 'sesame']);
+  });
+
+  it('records percentages, including comma decimals', () => {
+    expect(parse('Tomatoes 85,5%, basil 0,5%').items.map((i) => i.percent)).toEqual([85.5, 0.5]);
+  });
+
+  it('marks items after "contains 2% or less of" as minor', () => {
+    const r = parse('Oats, sugar, contains 2% or less of salt, canola oil.');
+    expect(r.items.map((i) => [i.name, !!i.minor])).toEqual([
+      ['oats', false], ['sugar', false], ['salt', true], ['canola oil', true],
+    ]);
+  });
+
+  it('"class: name" becomes a parent with one child', () => {
+    const r = parse('Pork, Preservative: Sodium Nitrite, Antioxidant: Sodium Ascorbate.');
+    expect(r.items[1]).toMatchObject({ name: 'preservative', children: [{ name: 'sodium nitrite' }] });
+  });
+
+  it('a lone identifier in parens stays with its name', () => {
+    expect(names('Titanium Dioxide (CI 77891), lecithin (e322)')).toEqual(['titanium dioxide ci 77891', 'lecithin e322']);
+  });
+
+  it('semicolons, bullets, trailing "and"', () => {
+    expect(names('Wheat flour; water; yeast')).toEqual(['wheat flour', 'water', 'yeast']);
+    expect(names('Ingredients • Oats • Honey')).toEqual(['oats', 'honey']);
+    expect(names('Tomatoes, onions, and basil.')).toEqual(['tomatoes', 'onions', 'basil']);
+  });
+
+  it('does not split "and/or" or "mono- and diglycerides"', () => {
+    expect(names('palm and/or canola oil, mono- and diglycerides')).toEqual(['palm and/or canola oil', 'mono- and diglycerides']);
+  });
+
+  it('survives unbalanced parentheses and empty input', () => {
+    expect(parse('Sugar, chocolate (cocoa mass, sugar').items[1].children.map((c) => c.name)).toEqual(['cocoa mass', 'sugar']);
+    expect(parse('').items).toEqual([]);
+    expect(parse('INGREDIENTS:').items).toEqual([]);
+  });
+
+  it('keeps extra sentences as notes, not ingredients', () => {
+    const r = parse('Sugar, cocoa butter, flavouring. Milk chocolate contains cocoa solids 30% minimum.');
+    expect(r.items.map((i) => i.name)).toEqual(['sugar', 'cocoa butter', 'flavouring']);
+    expect(r.notes).toEqual(['milk chocolate contains cocoa solids 30% minimum']);
+  });
+
+  it('"Name: list. Name: list" sections become parents', () => {
+    const r = parse('Noodles: wheat flour, palm oil. Seasoning: salt, sugar.');
+    expect(r.items.map((i) => [i.name, i.children.map((c) => c.name)])).toEqual([
+      ['noodles', ['wheat flour', 'palm oil']], ['seasoning', ['salt', 'sugar']],
+    ]);
+  });
+
+  it('abbreviations with a period do not end the list', () => {
+    expect(names('Milk, cultures (s. thermophilus, l. bulgaricus), salt')).toEqual(['milk', 'cultures', 'salt']);
+  });
+
+  it('active + inactive ingredient sections are one list', () => {
+    expect(names('Active Ingredients: Zinc Oxide 20%. Inactive Ingredients: Water, Glycerin')).toEqual(['zinc oxide', 'water', 'glycerin']);
+  });
+
+  it('multi-language labels: first section only', () => {
+    expect(names('INGREDIENTS: Aqua, Parfum. INGRÉDIENTS: Aqua, Parfum.')).toEqual(['aqua', 'parfum']);
+  });
+
+  it('percent stays on the sub-ingredient it belongs to', () => {
+    const [filling] = parse('Filling (sugar, hazelnuts 13%), flour').items;
+    expect(filling.percent).toBeUndefined();
+    expect(filling.children[1]).toMatchObject({ name: 'hazelnuts', percent: 13 });
+  });
+
+  it('qualifier parentheticals are dropped', () => {
+    expect(parse('Potassium benzoate (to protect taste), cocoa (processed with alkali)').items.every((i) => i.children.length === 0)).toBe(true);
+  });
+
+  it('splitTopLevel respects depth', () => {
+    expect(splitTopLevel('a (b, c (d, e)), f')).toEqual(['a (b, c (d, e))', 'f']);
+  });
+});
+
+describe('label fixtures (snapshots)', () => {
+  it('has at least 50 fixtures', () => expect(labels.length).toBeGreaterThanOrEqual(50));
+  it.each(labels.map((l) => [l.id, l.text]))('%s', (_id, text) => {
+    expect(parse(text)).toMatchSnapshot();
+  });
+});

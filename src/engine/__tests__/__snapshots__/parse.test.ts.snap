@@ -1,0 +1,2647 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`label fixtures (snapshots) allergen-advice 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "oats",
+      "percent": 94,
+      "raw": "oats (94%)",
+    },
+    {
+      "children": [],
+      "name": "honey",
+      "percent": 6,
+      "raw": "honey (6%)",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) and-before-last 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "tomatoes",
+      "raw": "tomatoes",
+    },
+    {
+      "children": [],
+      "name": "onions",
+      "raw": "onions",
+    },
+    {
+      "children": [],
+      "name": "garlic",
+      "raw": "garlic",
+    },
+    {
+      "children": [],
+      "name": "basil",
+      "raw": "basil",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) baby-formula-short 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "nonfat milk",
+      "raw": "nonfat milk",
+    },
+    {
+      "children": [],
+      "name": "lactose",
+      "raw": "lactose",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "palm olein",
+          "raw": "palm olein",
+        },
+        {
+          "children": [],
+          "name": "coconut",
+          "raw": "coconut",
+        },
+        {
+          "children": [],
+          "name": "soy",
+          "raw": "soy",
+        },
+        {
+          "children": [],
+          "name": "high oleic sunflower",
+          "raw": "high oleic sunflower",
+        },
+      ],
+      "name": "vegetable oils",
+      "raw": "vegetable oils (palm olein, coconut, soy, high oleic sunflower)",
+    },
+    {
+      "children": [],
+      "name": "whey protein concentrate",
+      "raw": "whey protein concentrate",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "potassium citrate",
+      "raw": "potassium citrate",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "calcium carbonate",
+      "raw": "calcium carbonate",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "ascorbic acid",
+      "raw": "ascorbic acid",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "soy lecithin",
+      "raw": "soy lecithin",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) baby-wipes 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "water",
+      "raw": "water",
+    },
+    {
+      "children": [],
+      "name": "glycerin",
+      "raw": "glycerin",
+    },
+    {
+      "children": [],
+      "name": "coco-glucoside",
+      "raw": "coco-glucoside",
+    },
+    {
+      "children": [],
+      "name": "citric acid",
+      "raw": "citric acid",
+    },
+    {
+      "children": [],
+      "name": "sodium benzoate",
+      "raw": "sodium benzoate",
+    },
+    {
+      "children": [],
+      "name": "potassium sorbate",
+      "raw": "potassium sorbate",
+    },
+    {
+      "children": [],
+      "name": "tocopherol",
+      "raw": "tocopherol",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "matricaria",
+          "raw": "matricaria",
+        },
+      ],
+      "name": "chamomilla recutita flower extract",
+      "raw": "chamomilla recutita (matricaria) flower extract",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) body-lotion-mit 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "water",
+      "raw": "water",
+    },
+    {
+      "children": [],
+      "name": "glycerin",
+      "raw": "glycerin",
+    },
+    {
+      "children": [],
+      "name": "mineral oil",
+      "raw": "mineral oil",
+    },
+    {
+      "children": [],
+      "name": "petrolatum",
+      "raw": "petrolatum",
+    },
+    {
+      "children": [],
+      "name": "stearic acid",
+      "raw": "stearic acid",
+    },
+    {
+      "children": [],
+      "name": "glycol stearate",
+      "raw": "glycol stearate",
+    },
+    {
+      "children": [],
+      "name": "dimethicone",
+      "raw": "dimethicone",
+    },
+    {
+      "children": [],
+      "name": "methylisothiazolinone",
+      "raw": "methylisothiazolinone",
+    },
+    {
+      "children": [],
+      "name": "fragrance",
+      "raw": "fragrance",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) bullets 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "rolled oats",
+      "raw": "rolled oats",
+    },
+    {
+      "children": [],
+      "name": "raisins",
+      "raw": "raisins",
+    },
+    {
+      "children": [],
+      "name": "sunflower seeds",
+      "raw": "sunflower seeds",
+    },
+    {
+      "children": [],
+      "name": "honey",
+      "raw": "honey",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) cas-bad-checkdigit 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "mystery compound 56-81-4",
+      "raw": "mystery compound 56-81-4",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) cas-numbers 1`] = `
+{
+  "items": [
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "7732-18-5",
+          "raw": "7732-18-5",
+        },
+      ],
+      "name": "water",
+      "raw": "water (7732-18-5)",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "56-81-5",
+          "raw": "56-81-5",
+        },
+      ],
+      "name": "glycerin",
+      "raw": "glycerin (56-81-5)",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "122-99-6",
+          "raw": "122-99-6",
+        },
+      ],
+      "name": "phenoxyethanol",
+      "raw": "phenoxyethanol (122-99-6)",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) cereal-less-than-2 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "whole grain oats",
+      "raw": "whole grain oats",
+    },
+    {
+      "children": [],
+      "name": "sugar",
+      "raw": "sugar",
+    },
+    {
+      "children": [],
+      "name": "oat bran",
+      "raw": "oat bran",
+    },
+    {
+      "children": [],
+      "name": "modified corn starch",
+      "raw": "modified corn starch",
+    },
+    {
+      "children": [],
+      "name": "honey",
+      "raw": "honey",
+    },
+    {
+      "children": [],
+      "name": "brown sugar syrup",
+      "raw": "brown sugar syrup",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "salt",
+      "raw": "salt",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "tripotassium phosphate",
+      "raw": "tripotassium phosphate",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "canola oil",
+      "raw": "canola oil",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "natural almond flavor",
+      "raw": "natural almond flavor",
+    },
+  ],
+  "mayContain": [],
+  "notes": [
+    "vitamin e (mixed tocopherols) added to preserve freshness",
+  ],
+}
+`;
+
+exports[`label fixtures (snapshots) chocolate-parent 1`] = `
+{
+  "items": [
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "sugar",
+          "raw": "sugar",
+        },
+        {
+          "children": [],
+          "name": "cocoa butter",
+          "raw": "cocoa butter",
+        },
+      ],
+      "name": "chocolate",
+      "raw": "chocolate (sugar, cocoa butter)",
+    },
+    {
+      "children": [],
+      "name": "almonds",
+      "percent": 20,
+      "raw": "almonds 20%",
+    },
+    {
+      "children": [],
+      "name": "salt",
+      "raw": "salt",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) cola 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "carbonated water",
+      "raw": "carbonated water",
+    },
+    {
+      "children": [],
+      "name": "high fructose corn syrup",
+      "raw": "high fructose corn syrup",
+    },
+    {
+      "children": [],
+      "name": "caramel color",
+      "raw": "caramel color",
+    },
+    {
+      "children": [],
+      "name": "phosphoric acid",
+      "raw": "phosphoric acid",
+    },
+    {
+      "children": [],
+      "name": "natural flavors",
+      "raw": "natural flavors",
+    },
+    {
+      "children": [],
+      "name": "caffeine",
+      "raw": "caffeine",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) colon-class-names 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "pork",
+      "raw": "pork",
+    },
+    {
+      "children": [],
+      "name": "water",
+      "raw": "water",
+    },
+    {
+      "children": [],
+      "name": "salt",
+      "raw": "salt",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "sodium nitrite",
+          "raw": "sodium nitrite",
+        },
+      ],
+      "name": "preservative",
+      "raw": "preservative: sodium nitrite",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "sodium ascorbate",
+          "raw": "sodium ascorbate",
+        },
+      ],
+      "name": "antioxidant",
+      "raw": "antioxidant: sodium ascorbate",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) cookie-us 1`] = `
+{
+  "items": [
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "wheat flour",
+          "raw": "wheat flour",
+        },
+        {
+          "children": [],
+          "name": "niacin",
+          "raw": "niacin",
+        },
+        {
+          "children": [],
+          "name": "reduced iron",
+          "raw": "reduced iron",
+        },
+        {
+          "children": [
+            {
+              "children": [],
+              "name": "vitamin b1",
+              "raw": "vitamin b1",
+            },
+          ],
+          "name": "thiamine mononitrate",
+          "raw": "thiamine mononitrate (vitamin b1)",
+        },
+        {
+          "children": [
+            {
+              "children": [],
+              "name": "vitamin b2",
+              "raw": "vitamin b2",
+            },
+          ],
+          "name": "riboflavin",
+          "raw": "riboflavin (vitamin b2)",
+        },
+        {
+          "children": [],
+          "name": "folic acid",
+          "raw": "folic acid",
+        },
+      ],
+      "name": "unbleached enriched flour",
+      "raw": "unbleached enriched flour (wheat flour, niacin, reduced iron, thiamine mononitrate (vitamin b1), riboflavin (vitamin b2), folic acid)",
+    },
+    {
+      "children": [],
+      "name": "sugar",
+      "raw": "sugar",
+    },
+    {
+      "children": [],
+      "name": "palm and/or canola oil",
+      "raw": "palm and/or canola oil",
+    },
+    {
+      "children": [],
+      "name": "cocoa",
+      "raw": "cocoa (processed with alkali)",
+    },
+    {
+      "children": [],
+      "name": "high fructose corn syrup",
+      "raw": "high fructose corn syrup",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "baking soda and/or calcium phosphate",
+          "raw": "baking soda and/or calcium phosphate",
+        },
+      ],
+      "name": "leavening",
+      "raw": "leavening (baking soda and/or calcium phosphate)",
+    },
+    {
+      "children": [],
+      "name": "salt",
+      "raw": "salt",
+    },
+    {
+      "children": [],
+      "name": "soy lecithin",
+      "raw": "soy lecithin",
+    },
+    {
+      "children": [],
+      "name": "chocolate",
+      "raw": "chocolate",
+    },
+    {
+      "children": [],
+      "name": "artificial flavor",
+      "raw": "artificial flavor",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) crisps-uk 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "potatoes",
+      "raw": "potatoes",
+    },
+    {
+      "children": [],
+      "name": "sunflower oil",
+      "percent": 24,
+      "raw": "sunflower oil (24%)",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "dried onion",
+          "raw": "dried onion",
+        },
+        {
+          "children": [],
+          "name": "salt",
+          "raw": "salt",
+        },
+        {
+          "children": [],
+          "name": "dried cheese",
+          "raw": "dried cheese (from milk)",
+        },
+        {
+          "children": [],
+          "name": "dextrose",
+          "raw": "dextrose",
+        },
+        {
+          "children": [],
+          "name": "yeast extract",
+          "raw": "yeast extract",
+        },
+        {
+          "children": [],
+          "name": "flavourings",
+          "raw": "flavourings",
+        },
+        {
+          "children": [
+            {
+              "children": [],
+              "name": "annatto norbixin",
+              "raw": "annatto norbixin",
+            },
+            {
+              "children": [],
+              "name": "paprika extract",
+              "raw": "paprika extract",
+            },
+          ],
+          "name": "colours",
+          "raw": "colours (annatto norbixin, paprika extract)",
+        },
+        {
+          "children": [
+            {
+              "children": [],
+              "name": "citric acid",
+              "raw": "citric acid",
+            },
+          ],
+          "name": "acid",
+          "raw": "acid (citric acid)",
+        },
+      ],
+      "name": "cheese & onion seasoning",
+      "raw": "cheese & onion seasoning (dried onion, salt, dried cheese (from milk), dextrose, yeast extract, flavourings, colours (annatto norbixin, paprika extract), acid (citric acid))",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) deodorant-alcohol 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "alcohol denat",
+      "raw": "alcohol denat.",
+    },
+    {
+      "children": [],
+      "name": "aqua",
+      "raw": "aqua",
+    },
+    {
+      "children": [],
+      "name": "peg-40 hydrogenated castor oil",
+      "raw": "peg-40 hydrogenated castor oil",
+    },
+    {
+      "children": [],
+      "name": "parfum",
+      "raw": "parfum",
+    },
+    {
+      "children": [],
+      "name": "triethyl citrate",
+      "raw": "triethyl citrate",
+    },
+    {
+      "children": [],
+      "name": "linalool",
+      "raw": "linalool",
+    },
+    {
+      "children": [],
+      "name": "limonene",
+      "raw": "limonene",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) diet-cola 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "carbonated water",
+      "raw": "carbonated water",
+    },
+    {
+      "children": [],
+      "name": "caramel color",
+      "raw": "caramel color",
+    },
+    {
+      "children": [],
+      "name": "aspartame",
+      "raw": "aspartame",
+    },
+    {
+      "children": [],
+      "name": "phosphoric acid",
+      "raw": "phosphoric acid",
+    },
+    {
+      "children": [],
+      "name": "potassium benzoate",
+      "raw": "potassium benzoate (to protect taste)",
+    },
+    {
+      "children": [],
+      "name": "natural flavors",
+      "raw": "natural flavors",
+    },
+    {
+      "children": [],
+      "name": "citric acid",
+      "raw": "citric acid",
+    },
+    {
+      "children": [],
+      "name": "caffeine",
+      "raw": "caffeine",
+    },
+  ],
+  "mayContain": [],
+  "notes": [
+    "phenylketonurics: contains phenylalanine",
+  ],
+}
+`;
+
+exports[`label fixtures (snapshots) e-numbers-only 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "sugar",
+      "raw": "sugar",
+    },
+    {
+      "children": [],
+      "name": "glucose syrup",
+      "raw": "glucose syrup",
+    },
+    {
+      "children": [],
+      "name": "e330",
+      "raw": "e330",
+    },
+    {
+      "children": [],
+      "name": "e 471",
+      "raw": "e 471",
+    },
+    {
+      "children": [],
+      "name": "e-322",
+      "raw": "e-322",
+    },
+    {
+      "children": [],
+      "name": "e160a",
+      "raw": "e160a(ii)",
+    },
+    {
+      "children": [],
+      "name": "e 150d",
+      "raw": "e 150d",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) empty 1`] = `
+{
+  "items": [],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) energy-drink 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "carbonated water",
+      "raw": "carbonated water",
+    },
+    {
+      "children": [],
+      "name": "sucrose",
+      "raw": "sucrose",
+    },
+    {
+      "children": [],
+      "name": "glucose",
+      "raw": "glucose",
+    },
+    {
+      "children": [],
+      "name": "citric acid",
+      "raw": "citric acid",
+    },
+    {
+      "children": [],
+      "name": "natural flavors",
+      "raw": "natural flavors",
+    },
+    {
+      "children": [],
+      "name": "taurine",
+      "raw": "taurine",
+    },
+    {
+      "children": [],
+      "name": "sodium citrate",
+      "raw": "sodium citrate",
+    },
+    {
+      "children": [],
+      "name": "magnesium carbonate",
+      "raw": "magnesium carbonate",
+    },
+    {
+      "children": [],
+      "name": "caffeine",
+      "raw": "caffeine",
+    },
+    {
+      "children": [],
+      "name": "niacinamide",
+      "raw": "niacinamide",
+    },
+    {
+      "children": [],
+      "name": "calcium pantothenate",
+      "raw": "calcium pantothenate",
+    },
+    {
+      "children": [],
+      "name": "pyridoxine hcl",
+      "raw": "pyridoxine hcl",
+    },
+    {
+      "children": [],
+      "name": "vitamin b12",
+      "raw": "vitamin b12",
+    },
+    {
+      "children": [],
+      "name": "colors",
+      "raw": "colors",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) ethanol-drink 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "water",
+      "raw": "water",
+    },
+    {
+      "children": [],
+      "name": "ethanol",
+      "raw": "ethanol",
+    },
+    {
+      "children": [],
+      "name": "sugar",
+      "raw": "sugar",
+    },
+    {
+      "children": [],
+      "name": "natural flavors",
+      "raw": "natural flavors",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) face-serum-peptide 1`] = `
+{
+  "items": [
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "water",
+          "raw": "water",
+        },
+      ],
+      "name": "aqua",
+      "raw": "aqua (water)",
+    },
+    {
+      "children": [],
+      "name": "glycerin",
+      "raw": "glycerin",
+    },
+    {
+      "children": [],
+      "name": "palmitoyl tripeptide-38",
+      "raw": "palmitoyl tripeptide-38",
+    },
+    {
+      "children": [],
+      "name": "sodium hyaluronate",
+      "raw": "sodium hyaluronate",
+    },
+    {
+      "children": [],
+      "name": "phenoxyethanol",
+      "raw": "phenoxyethanol",
+    },
+    {
+      "children": [],
+      "name": "ethylhexylglycerin",
+      "raw": "ethylhexylglycerin",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) foundation-ci 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "aqua",
+      "raw": "aqua",
+    },
+    {
+      "children": [],
+      "name": "cyclopentasiloxane",
+      "raw": "cyclopentasiloxane",
+    },
+    {
+      "children": [],
+      "name": "titanium dioxide ci 77891",
+      "raw": "titanium dioxide (ci 77891)",
+    },
+    {
+      "children": [],
+      "name": "glycerin",
+      "raw": "glycerin",
+    },
+    {
+      "children": [],
+      "name": "phenoxyethanol",
+      "raw": "phenoxyethanol",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "ci 77491",
+          "raw": "ci 77491",
+        },
+        {
+          "children": [],
+          "name": "ci 77492",
+          "raw": "ci 77492",
+        },
+        {
+          "children": [],
+          "name": "ci 77499",
+          "raw": "ci 77499",
+        },
+      ],
+      "name": "iron oxides",
+      "raw": "iron oxides (ci 77491, ci 77492, ci 77499)",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) french-label-accents 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "farine de ble",
+      "raw": "farine de ble",
+    },
+    {
+      "children": [],
+      "name": "sucre",
+      "raw": "sucre",
+    },
+    {
+      "children": [],
+      "name": "huile de palme",
+      "raw": "huile de palme",
+    },
+    {
+      "children": [],
+      "name": "sirop de glucose",
+      "raw": "sirop de glucose",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "carbonates d'ammonium",
+          "raw": "carbonates d'ammonium",
+        },
+      ],
+      "name": "poudre a lever",
+      "raw": "poudre a lever (carbonates d'ammonium)",
+    },
+    {
+      "children": [],
+      "name": "sel",
+      "raw": "sel",
+    },
+    {
+      "children": [],
+      "name": "arome naturel",
+      "raw": "arome naturel",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) greek-yogurt 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "cultured pasteurized nonfat milk",
+      "raw": "cultured pasteurized nonfat milk",
+    },
+  ],
+  "mayContain": [],
+  "notes": [
+    "contains live and active cultures: s. thermophilus, l. bulgaricus, l. acidophilus, bifidus, l. casei",
+  ],
+}
+`;
+
+exports[`label fixtures (snapshots) gummies-red3 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "corn syrup",
+      "raw": "corn syrup",
+    },
+    {
+      "children": [],
+      "name": "sugar",
+      "raw": "sugar",
+    },
+    {
+      "children": [],
+      "name": "gelatin",
+      "raw": "gelatin",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "citric acid",
+      "raw": "citric acid",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "lactic acid",
+      "raw": "lactic acid",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "natural and artificial flavors",
+      "raw": "natural and artificial flavors",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "red 40",
+      "raw": "red 40",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "red 3",
+      "raw": "red 3",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "yellow 5",
+      "raw": "yellow 5",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "blue 1",
+      "raw": "blue 1",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "carnauba wax",
+      "raw": "carnauba wax",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) hand-soap 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "water",
+      "raw": "water",
+    },
+    {
+      "children": [],
+      "name": "sodium laureth sulfate",
+      "raw": "sodium laureth sulfate",
+    },
+    {
+      "children": [],
+      "name": "sodium chloride",
+      "raw": "sodium chloride",
+    },
+    {
+      "children": [],
+      "name": "cocamidopropyl betaine",
+      "raw": "cocamidopropyl betaine",
+    },
+    {
+      "children": [],
+      "name": "fragrance",
+      "raw": "fragrance",
+    },
+    {
+      "children": [],
+      "name": "glycerin",
+      "raw": "glycerin",
+    },
+    {
+      "children": [],
+      "name": "citric acid",
+      "raw": "citric acid",
+    },
+    {
+      "children": [],
+      "name": "sodium benzoate",
+      "raw": "sodium benzoate",
+    },
+    {
+      "children": [],
+      "name": "tetrasodium edta",
+      "raw": "tetrasodium edta",
+    },
+    {
+      "children": [],
+      "name": "methylchloroisothiazolinone",
+      "raw": "methylchloroisothiazolinone",
+    },
+    {
+      "children": [],
+      "name": "methylisothiazolinone",
+      "raw": "methylisothiazolinone",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) hummus 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "cooked chickpeas",
+      "raw": "cooked chickpeas",
+    },
+    {
+      "children": [],
+      "name": "sesame tahini",
+      "raw": "sesame tahini",
+    },
+    {
+      "children": [],
+      "name": "canola oil",
+      "raw": "canola oil",
+    },
+    {
+      "children": [],
+      "name": "water",
+      "raw": "water",
+    },
+    {
+      "children": [],
+      "name": "garlic",
+      "raw": "garlic",
+    },
+    {
+      "children": [],
+      "name": "salt",
+      "raw": "salt",
+    },
+    {
+      "children": [],
+      "name": "citric acid",
+      "raw": "citric acid",
+    },
+    {
+      "children": [],
+      "name": "potassium sorbate",
+      "raw": "potassium sorbate (to maintain freshness)",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) hyphen-linebreak 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "sugar",
+      "raw": "sugar",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "sunflower lecithin",
+          "raw": "sunflower lecithin",
+        },
+      ],
+      "name": "emulsifier",
+      "raw": "emulsifier (sunflower lecithin)",
+    },
+    {
+      "children": [],
+      "name": "cocoa butter",
+      "raw": "cocoa butter",
+    },
+    {
+      "children": [],
+      "name": "vanilla extract",
+      "raw": "vanilla extract",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) ice-cream 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "cream",
+      "raw": "cream",
+    },
+    {
+      "children": [],
+      "name": "skim milk",
+      "raw": "skim milk",
+    },
+    {
+      "children": [],
+      "name": "sugar",
+      "raw": "sugar",
+    },
+    {
+      "children": [],
+      "name": "egg yolks",
+      "raw": "egg yolks",
+    },
+    {
+      "children": [],
+      "name": "vanilla extract",
+      "raw": "vanilla extract",
+    },
+    {
+      "children": [],
+      "name": "carrageenan",
+      "raw": "carrageenan",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) instant-noodles 1`] = `
+{
+  "items": [
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "wheat flour",
+          "raw": "wheat flour",
+        },
+        {
+          "children": [],
+          "name": "palm oil",
+          "raw": "palm oil",
+        },
+        {
+          "children": [],
+          "name": "salt",
+          "raw": "salt",
+        },
+        {
+          "children": [
+            {
+              "children": [],
+              "name": "e501",
+              "raw": "e501",
+            },
+            {
+              "children": [],
+              "name": "e500",
+              "raw": "e500",
+            },
+            {
+              "children": [],
+              "name": "e339",
+              "raw": "e339",
+            },
+          ],
+          "name": "acidity regulators",
+          "raw": "acidity regulators (e501, e500, e339)",
+        },
+        {
+          "children": [],
+          "name": "thickener e412",
+          "raw": "thickener (e412)",
+        },
+        {
+          "children": [],
+          "name": "antioxidant e319",
+          "raw": "antioxidant (e319)",
+        },
+      ],
+      "name": "noodles",
+      "raw": "noodles (wheat flour, palm oil, salt, acidity regulators (e501, e500, e339), thickener (e412), antioxidant (e319))",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "salt",
+          "raw": "salt",
+        },
+        {
+          "children": [
+            {
+              "children": [],
+              "name": "e621",
+              "raw": "e621",
+            },
+            {
+              "children": [],
+              "name": "e627",
+              "raw": "e627",
+            },
+            {
+              "children": [],
+              "name": "e631",
+              "raw": "e631",
+            },
+          ],
+          "name": "flavour enhancers",
+          "raw": "flavour enhancers (e621, e627, e631)",
+        },
+        {
+          "children": [],
+          "name": "sugar",
+          "raw": "sugar",
+        },
+        {
+          "children": [],
+          "name": "spices",
+          "raw": "spices",
+        },
+        {
+          "children": [],
+          "name": "onion powder",
+          "raw": "onion powder",
+        },
+      ],
+      "name": "seasoning",
+      "raw": "seasoning (salt, flavour enhancers (e621, e627, e631), sugar, spices, onion powder)",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) just-header 1`] = `
+{
+  "items": [],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) ketchup 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "tomato concentrate from red ripe tomatoes",
+      "raw": "tomato concentrate from red ripe tomatoes",
+    },
+    {
+      "children": [],
+      "name": "distilled vinegar",
+      "raw": "distilled vinegar",
+    },
+    {
+      "children": [],
+      "name": "high fructose corn syrup",
+      "raw": "high fructose corn syrup",
+    },
+    {
+      "children": [],
+      "name": "corn syrup",
+      "raw": "corn syrup",
+    },
+    {
+      "children": [],
+      "name": "salt",
+      "raw": "salt",
+    },
+    {
+      "children": [],
+      "name": "spice",
+      "raw": "spice",
+    },
+    {
+      "children": [],
+      "name": "onion powder",
+      "raw": "onion powder",
+    },
+    {
+      "children": [],
+      "name": "natural flavoring",
+      "raw": "natural flavoring",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) lipstick-may-contain 1`] = `
+{
+  "items": [
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "castor",
+          "raw": "castor",
+        },
+      ],
+      "name": "ricinus communis seed oil",
+      "raw": "ricinus communis (castor) seed oil",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "beeswax",
+          "raw": "beeswax",
+        },
+      ],
+      "name": "cera alba",
+      "raw": "cera alba (beeswax)",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "carnauba",
+          "raw": "carnauba",
+        },
+      ],
+      "name": "copernicia cerifera wax",
+      "raw": "copernicia cerifera (carnauba) wax",
+    },
+    {
+      "children": [],
+      "name": "tocopherol",
+      "raw": "tocopherol",
+    },
+  ],
+  "mayContain": [
+    "ci 77891",
+    "ci 15850",
+    "ci 77491",
+  ],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) margarine 1`] = `
+{
+  "items": [
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "rapeseed",
+          "raw": "rapeseed",
+        },
+        {
+          "children": [],
+          "name": "palm",
+          "raw": "palm",
+        },
+        {
+          "children": [],
+          "name": "sunflower",
+          "raw": "sunflower",
+        },
+      ],
+      "name": "plant oils",
+      "percent": 60,
+      "raw": "plant oils (rapeseed, palm, sunflower) in varying proportions (60%)",
+    },
+    {
+      "children": [],
+      "name": "water",
+      "raw": "water",
+    },
+    {
+      "children": [],
+      "name": "salt",
+      "percent": 1.2,
+      "raw": "salt (1.2%)",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "mono- and diglycerides of fatty acids",
+          "raw": "mono- and diglycerides of fatty acids",
+        },
+      ],
+      "name": "emulsifier",
+      "raw": "emulsifier (mono- and diglycerides of fatty acids)",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "potassium sorbate",
+          "raw": "potassium sorbate",
+        },
+      ],
+      "name": "preservative",
+      "raw": "preservative (potassium sorbate)",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "citric acid",
+          "raw": "citric acid",
+        },
+      ],
+      "name": "acid",
+      "raw": "acid (citric acid)",
+    },
+    {
+      "children": [],
+      "name": "natural flavouring",
+      "raw": "natural flavouring",
+    },
+    {
+      "children": [],
+      "name": "vitamins a and d",
+      "raw": "vitamins a and d",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "carotenes",
+          "raw": "carotenes",
+        },
+      ],
+      "name": "colour",
+      "raw": "colour (carotenes)",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) milk-chocolate-eu 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "sugar",
+      "raw": "sugar",
+    },
+    {
+      "children": [],
+      "name": "cocoa butter",
+      "raw": "cocoa butter",
+    },
+    {
+      "children": [],
+      "name": "skimmed milk powder",
+      "raw": "skimmed milk powder",
+    },
+    {
+      "children": [],
+      "name": "cocoa mass",
+      "raw": "cocoa mass",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "soya lecithin",
+          "raw": "soya lecithin",
+        },
+      ],
+      "name": "emulsifier",
+      "raw": "emulsifier: soya lecithin",
+    },
+    {
+      "children": [],
+      "name": "flavouring",
+      "raw": "flavouring",
+    },
+  ],
+  "mayContain": [
+    "nuts",
+  ],
+  "notes": [
+    "milk chocolate contains cocoa solids 30% minimum",
+  ],
+}
+`;
+
+exports[`label fixtures (snapshots) moisturizer-worked-example 1`] = `
+{
+  "items": [
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "aqua",
+          "raw": "aqua",
+        },
+      ],
+      "name": "water",
+      "raw": "water (aqua)",
+    },
+    {
+      "children": [],
+      "name": "glycerin",
+      "raw": "glycerin",
+    },
+    {
+      "children": [],
+      "name": "cetearyl alcohol",
+      "raw": "cetearyl alcohol",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "parfum",
+          "raw": "parfum",
+        },
+      ],
+      "name": "fragrance",
+      "raw": "fragrance (parfum)",
+    },
+    {
+      "children": [],
+      "name": "phenoxyethanol",
+      "raw": "phenoxyethanol",
+    },
+    {
+      "children": [],
+      "name": "bha",
+      "raw": "bha",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) multi-language 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "aqua",
+      "raw": "aqua",
+    },
+    {
+      "children": [],
+      "name": "glycerin",
+      "raw": "glycerin",
+    },
+    {
+      "children": [],
+      "name": "parfum",
+      "raw": "parfum",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) nested-two-levels 1`] = `
+{
+  "items": [
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "sugar",
+          "raw": "sugar",
+        },
+        {
+          "children": [],
+          "name": "palm oil",
+          "raw": "palm oil",
+        },
+        {
+          "children": [],
+          "name": "hazelnuts",
+          "percent": 13,
+          "raw": "hazelnuts 13%",
+        },
+        {
+          "children": [],
+          "name": "cocoa",
+          "raw": "cocoa (processed with alkali)",
+        },
+      ],
+      "name": "filling",
+      "raw": "filling (sugar, palm oil, hazelnuts 13%, cocoa (processed with alkali))",
+    },
+    {
+      "children": [],
+      "name": "wheat flour",
+      "raw": "wheat flour",
+    },
+    {
+      "children": [],
+      "name": "sugar",
+      "raw": "sugar",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) oat-milk 1`] = `
+{
+  "items": [
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "water",
+          "raw": "water",
+        },
+        {
+          "children": [],
+          "name": "oats",
+          "percent": 10,
+          "raw": "oats 10%",
+        },
+      ],
+      "name": "oat base",
+      "raw": "oat base (water, oats 10%)",
+    },
+    {
+      "children": [],
+      "name": "rapeseed oil",
+      "raw": "rapeseed oil",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "dipotassium phosphate",
+          "raw": "dipotassium phosphate",
+        },
+      ],
+      "name": "acidity regulator",
+      "raw": "acidity regulator (dipotassium phosphate)",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "calcium carbonate",
+          "raw": "calcium carbonate",
+        },
+        {
+          "children": [],
+          "name": "tricalcium phosphate",
+          "raw": "tricalcium phosphate",
+        },
+        {
+          "children": [],
+          "name": "sodium chloride",
+          "raw": "sodium chloride",
+        },
+      ],
+      "name": "minerals",
+      "raw": "minerals (calcium carbonate, tricalcium phosphate, sodium chloride)",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "d2",
+          "raw": "d2",
+        },
+        {
+          "children": [],
+          "name": "riboflavin",
+          "raw": "riboflavin",
+        },
+        {
+          "children": [],
+          "name": "b12",
+          "raw": "b12",
+        },
+      ],
+      "name": "vitamins",
+      "raw": "vitamins (d2, riboflavin, b12)",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) ocr-misspelling 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "water",
+      "raw": "water",
+    },
+    {
+      "children": [],
+      "name": "glycerinn",
+      "raw": "glycerinn",
+    },
+    {
+      "children": [],
+      "name": "phenoxyethan0l",
+      "raw": "phenoxyethan0l",
+    },
+    {
+      "children": [],
+      "name": "cetearyl alcohol",
+      "raw": "cetearyl alcohol",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) orange-juice 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "pure squeezed orange juice",
+      "percent": 100,
+      "raw": "100% pure squeezed orange juice",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) organic-stars 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "organic oats",
+      "raw": "organic oats",
+    },
+    {
+      "children": [],
+      "name": "organic cane sugar",
+      "raw": "organic cane sugar",
+    },
+    {
+      "children": [],
+      "name": "sea salt",
+      "raw": "sea salt",
+    },
+  ],
+  "mayContain": [],
+  "notes": [
+    "certified organic",
+  ],
+}
+`;
+
+exports[`label fixtures (snapshots) peanut-butter 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "roasted peanuts",
+      "raw": "roasted peanuts",
+    },
+    {
+      "children": [],
+      "name": "sugar",
+      "raw": "sugar",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "molasses",
+      "raw": "molasses",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "minor": true,
+          "name": "rapeseed and soybean",
+          "raw": "rapeseed and soybean",
+        },
+      ],
+      "minor": true,
+      "name": "fully hydrogenated vegetable oils",
+      "raw": "fully hydrogenated vegetable oils (rapeseed and soybean)",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "mono and diglycerides",
+      "raw": "mono and diglycerides",
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "salt",
+      "raw": "salt",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) percent-comma-decimal 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "tomatoes",
+      "percent": 85.5,
+      "raw": "tomatoes 85.5%",
+    },
+    {
+      "children": [],
+      "name": "olive oil",
+      "percent": 4.2,
+      "raw": "olive oil 4.2%",
+    },
+    {
+      "children": [],
+      "name": "onion",
+      "raw": "onion",
+    },
+    {
+      "children": [],
+      "name": "salt",
+      "raw": "salt",
+    },
+    {
+      "children": [],
+      "name": "basil",
+      "percent": 0.5,
+      "raw": "basil 0.5%",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) protein-bar 1`] = `
+{
+  "items": [
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "milk protein isolate",
+          "raw": "milk protein isolate",
+        },
+        {
+          "children": [],
+          "name": "whey protein isolate",
+          "raw": "whey protein isolate",
+        },
+      ],
+      "name": "protein blend",
+      "raw": "protein blend (milk protein isolate, whey protein isolate)",
+    },
+    {
+      "children": [],
+      "name": "almonds",
+      "raw": "almonds",
+    },
+    {
+      "children": [],
+      "name": "soluble corn fiber",
+      "raw": "soluble corn fiber",
+    },
+    {
+      "children": [],
+      "name": "erythritol",
+      "raw": "erythritol",
+    },
+    {
+      "children": [],
+      "name": "water",
+      "raw": "water",
+    },
+    {
+      "children": [],
+      "name": "natural flavors",
+      "raw": "natural flavors",
+    },
+    {
+      "children": [],
+      "name": "cocoa",
+      "raw": "cocoa (processed with alkali)",
+    },
+    {
+      "children": [],
+      "name": "sea salt",
+      "raw": "sea salt",
+    },
+    {
+      "children": [],
+      "name": "sucralose",
+      "raw": "sucralose",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) sausage 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "pork",
+      "percent": 75,
+      "raw": "pork (75%)",
+    },
+    {
+      "children": [],
+      "name": "water",
+      "raw": "water",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "wheat flour",
+          "raw": "wheat flour",
+        },
+        {
+          "children": [],
+          "name": "salt",
+          "raw": "salt",
+        },
+        {
+          "children": [
+            {
+              "children": [],
+              "name": "ammonium bicarbonate",
+              "raw": "ammonium bicarbonate",
+            },
+          ],
+          "name": "raising agent",
+          "raw": "raising agent: ammonium bicarbonate",
+        },
+      ],
+      "name": "rusk",
+      "raw": "rusk (wheat flour, salt, raising agent: ammonium bicarbonate)",
+    },
+    {
+      "children": [],
+      "name": "salt",
+      "raw": "salt",
+    },
+    {
+      "children": [],
+      "name": "spices",
+      "raw": "spices",
+    },
+    {
+      "children": [],
+      "name": "dextrose",
+      "raw": "dextrose",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "diphosphates",
+          "raw": "diphosphates",
+        },
+      ],
+      "name": "stabiliser",
+      "raw": "stabiliser: diphosphates",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "sodium metabisulphite",
+          "raw": "sodium metabisulphite",
+        },
+      ],
+      "name": "preservative",
+      "raw": "preservative: sodium metabisulphite",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "ascorbic acid",
+          "raw": "ascorbic acid",
+        },
+      ],
+      "name": "antioxidant",
+      "raw": "antioxidant: ascorbic acid",
+    },
+    {
+      "children": [],
+      "name": "beef collagen casing",
+      "raw": "beef collagen casing",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) semicolons 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "wheat flour",
+      "raw": "wheat flour",
+    },
+    {
+      "children": [],
+      "name": "water",
+      "raw": "water",
+    },
+    {
+      "children": [],
+      "name": "yeast",
+      "raw": "yeast",
+    },
+    {
+      "children": [],
+      "name": "salt",
+      "raw": "salt",
+    },
+    {
+      "children": [],
+      "name": "sugar",
+      "raw": "sugar",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) shampoo-sls 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "aqua/water/eau",
+      "raw": "aqua/water/eau",
+    },
+    {
+      "children": [],
+      "name": "sodium laureth sulfate",
+      "raw": "sodium laureth sulfate",
+    },
+    {
+      "children": [],
+      "name": "cocamidopropyl betaine",
+      "raw": "cocamidopropyl betaine",
+    },
+    {
+      "children": [],
+      "name": "sodium chloride",
+      "raw": "sodium chloride",
+    },
+    {
+      "children": [],
+      "name": "glycol distearate",
+      "raw": "glycol distearate",
+    },
+    {
+      "children": [],
+      "name": "parfum/fragrance",
+      "raw": "parfum/fragrance",
+    },
+    {
+      "children": [],
+      "name": "citric acid",
+      "raw": "citric acid",
+    },
+    {
+      "children": [],
+      "name": "sodium benzoate",
+      "raw": "sodium benzoate",
+    },
+    {
+      "children": [],
+      "name": "methylisothiazolinone",
+      "raw": "methylisothiazolinone",
+    },
+    {
+      "children": [],
+      "name": "linalool",
+      "raw": "linalool",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) sunscreen-mineral 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "zinc oxide",
+      "percent": 20,
+      "raw": "zinc oxide 20%",
+    },
+    {
+      "children": [],
+      "name": "water",
+      "raw": "water",
+    },
+    {
+      "children": [],
+      "name": "caprylic/capric triglyceride",
+      "raw": "caprylic/capric triglyceride",
+    },
+    {
+      "children": [],
+      "name": "glycerin",
+      "raw": "glycerin",
+    },
+    {
+      "children": [],
+      "name": "polyglyceryl-4 isostearate",
+      "raw": "polyglyceryl-4 isostearate",
+    },
+    {
+      "children": [],
+      "name": "cetyl peg/ppg-10/1 dimethicone",
+      "raw": "cetyl peg/ppg-10/1 dimethicone",
+    },
+    {
+      "children": [],
+      "name": "tocopherol",
+      "raw": "tocopherol",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) titanium-candy 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "sugar",
+      "raw": "sugar",
+    },
+    {
+      "children": [],
+      "name": "corn syrup",
+      "raw": "corn syrup",
+    },
+    {
+      "children": [],
+      "name": "titanium dioxide",
+      "raw": "titanium dioxide (color)",
+    },
+    {
+      "children": [],
+      "name": "carnauba wax",
+      "raw": "carnauba wax",
+    },
+    {
+      "children": [],
+      "name": "natural flavors",
+      "raw": "natural flavors",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) toothpaste 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "sorbitol",
+      "raw": "sorbitol",
+    },
+    {
+      "children": [],
+      "name": "aqua",
+      "raw": "aqua",
+    },
+    {
+      "children": [],
+      "name": "hydrated silica",
+      "raw": "hydrated silica",
+    },
+    {
+      "children": [],
+      "name": "sodium lauryl sulfate",
+      "raw": "sodium lauryl sulfate",
+    },
+    {
+      "children": [],
+      "name": "aroma",
+      "raw": "aroma",
+    },
+    {
+      "children": [],
+      "name": "peg-32",
+      "raw": "peg-32",
+    },
+    {
+      "children": [],
+      "name": "cellulose gum",
+      "raw": "cellulose gum",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "1450 ppm f",
+          "raw": "1450 ppm f",
+        },
+      ],
+      "name": "sodium fluoride",
+      "raw": "sodium fluoride (1450 ppm f)",
+    },
+    {
+      "children": [],
+      "name": "sodium saccharin",
+      "raw": "sodium saccharin",
+    },
+    {
+      "children": [],
+      "name": "limonene",
+      "raw": "limonene",
+    },
+    {
+      "children": [],
+      "name": "ci 77891",
+      "raw": "ci 77891",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) unbalanced-parens 1`] = `
+{
+  "items": [
+    {
+      "children": [],
+      "name": "sugar",
+      "raw": "sugar",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "cocoa mass",
+          "raw": "cocoa mass",
+        },
+        {
+          "children": [],
+          "name": "sugar",
+          "raw": "sugar",
+        },
+        {
+          "children": [],
+          "name": "cocoa butter",
+          "raw": "cocoa butter",
+        },
+        {
+          "children": [],
+          "name": "salt",
+          "raw": "salt",
+        },
+      ],
+      "name": "chocolate",
+      "raw": "chocolate (cocoa mass, sugar, cocoa butter, salt",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;
+
+exports[`label fixtures (snapshots) white-bread-bromate 1`] = `
+{
+  "items": [
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "flour",
+          "raw": "flour",
+        },
+        {
+          "children": [],
+          "name": "malted barley flour",
+          "raw": "malted barley flour",
+        },
+        {
+          "children": [],
+          "name": "niacin",
+          "raw": "niacin",
+        },
+        {
+          "children": [],
+          "name": "iron",
+          "raw": "iron",
+        },
+        {
+          "children": [],
+          "name": "thiamin mononitrate",
+          "raw": "thiamin mononitrate",
+        },
+        {
+          "children": [],
+          "name": "riboflavin",
+          "raw": "riboflavin",
+        },
+        {
+          "children": [],
+          "name": "folic acid",
+          "raw": "folic acid",
+        },
+        {
+          "children": [],
+          "name": "potassium bromate",
+          "raw": "potassium bromate",
+        },
+      ],
+      "name": "enriched wheat flour",
+      "raw": "enriched wheat flour (flour, malted barley flour, niacin, iron, thiamin mononitrate, riboflavin, folic acid, potassium bromate)",
+    },
+    {
+      "children": [],
+      "name": "water",
+      "raw": "water",
+    },
+    {
+      "children": [],
+      "name": "sugar",
+      "raw": "sugar",
+    },
+    {
+      "children": [],
+      "name": "yeast",
+      "raw": "yeast",
+    },
+    {
+      "children": [],
+      "name": "soybean oil",
+      "raw": "soybean oil",
+    },
+    {
+      "children": [],
+      "name": "salt",
+      "raw": "salt",
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "name": "datem",
+          "raw": "datem",
+        },
+        {
+          "children": [],
+          "name": "ascorbic acid",
+          "raw": "ascorbic acid",
+        },
+        {
+          "children": [],
+          "name": "enzymes",
+          "raw": "enzymes",
+        },
+      ],
+      "name": "dough conditioners",
+      "raw": "dough conditioners (datem, ascorbic acid, enzymes)",
+    },
+  ],
+  "mayContain": [],
+  "notes": [],
+}
+`;

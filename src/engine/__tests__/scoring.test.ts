@@ -1,0 +1,189 @@
+import { testStoreData } from '../../../fixtures/testStore';
+import { match } from '../match';
+import { MemoryStore } from '../memoryStore';
+import { parse } from '../parse';
+import { defaultRubric, type Rubric } from '../rubric';
+import { scoreIngredient } from '../scoreIngredient';
+import { positionWeights, scoreProduct } from '../scoreProduct';
+import type { ScoringContext, UseType } from '../types';
+
+const store = new MemoryStore(testStoreData);
+const ctx = (useType: UseType, homeMarket: ScoringContext['homeMarket'] = 'US'): ScoringContext =>
+  ({ useType, homeMarket, today: '2026-11-27' });
+const ing = (id: string) => store.getIngredient(id)!;
+const product = (text: string, c: ScoringContext, prefs = {}) =>
+  scoreProduct(match(parse(text).items, store), store, c, prefs);
+
+describe('scoreIngredient', () => {
+  it('traditional + robust stays at 100 (bonus capped)', () => {
+    expect(scoreIngredient(ing('water'), store, ctx('ingested')).score).toBe(100);
+  });
+
+  it('route rule: titanium dioxide IARC 2B (inhalation) does not hit a lotion', () => {
+    const s = scoreIngredient(ing('titanium_dioxide'), store, ctx('leave-on'));
+    expect(s.score).toBe(85);
+    expect(s.concerns).toEqual([]);
+  });
+
+  it('titanium dioxide in food: EU ban counts as banned-elsewhere (-15), no cap', () => {
+    const s = scoreIngredient(ing('titanium_dioxide'), store, ctx('ingested'));
+    expect(s.score).toBe(70);
+    expect(s.severity).toBe('none');
+  });
+
+  it('titanium dioxide in food for an EU user: home ban caps at 10, critical', () => {
+    const s = scoreIngredient(ing('titanium_dioxide'), store, ctx('ingested', 'EU'));
+    expect(s.score).toBe(10);
+    expect(s.severity).toBe('critical');
+  });
+
+  it('ethanol: IARC 1 for drinking, not for skin', () => {
+    expect(scoreIngredient(ing('ethanol'), store, ctx('ingested')).severity).toBe('critical');
+    expect(scoreIngredient(ing('ethanol'), store, ctx('ingested')).score).toBe(15);
+    const topical = scoreIngredient(ing('ethanol'), store, ctx('leave-on'));
+    expect(topical.score).toBe(95);
+    expect(topical.severity).toBe('none');
+  });
+
+  it('potassium bromate: possible carcinogen also banned elsewhere escalates to high', () => {
+    const s = scoreIngredient(ing('potassium_bromate'), store, ctx('ingested'));
+    expect(s.severity).toBe('high');
+    expect(s.score).toBe(85 - 35 - 15);
+  });
+
+  it('MIT leave-on: strong sensitizer is high; EU leave-on ban adds -15', () => {
+    const s = scoreIngredient(ing('mit'), store, ctx('leave-on'));
+    expect(s.severity).toBe('high');
+    expect(s.score).toBe(85 - 15 - 15);
+  });
+
+  it('MIT rinse-off: severity steps down one tier, allergen penalty not halved', () => {
+    const s = scoreIngredient(ing('mit'), store, ctx('rinse-off'));
+    expect(s.severity).toBe('moderate');
+    // EU rinse-off status is "restricted", not banned: no market penalty for this use
+    expect(s.score).toBe(85 - 15);
+  });
+
+  it('rinse-off halves non-allergen topical penalties', () => {
+    const leave = scoreIngredient(ing('phenoxyethanol'), store, ctx('leave-on'));
+    const rinse = scoreIngredient(ing('phenoxyethanol'), store, ctx('rinse-off'));
+    expect(leave.score).toBe(90);
+    expect(rinse.score).toBe(92.5);
+  });
+
+  it('novel ingredient: base 70 and confidence capped low', () => {
+    const s = scoreIngredient(ing('novel_peptide'), store, ctx('leave-on'));
+    expect(s.score).toBe(70);
+    expect(s.confidence).toBe(0.5);
+  });
+
+  it('provisional entries get confidence x0.8', () => {
+    const prov = { ...ing('glycerin'), status: 'provisional' as const };
+    expect(scoreIngredient(prov, store, ctx('leave-on')).confidence).toBeCloseTo(0.72);
+  });
+
+  it('Red No. 3 for a US user before 15 Jan 2027: phase-out not yet in effect', () => {
+    const s = scoreIngredient(ing('red3'), store, ctx('ingested'));
+    expect(s.score).toBe(85);
+    expect(scoreIngredient(ing('red3'), store, { ...ctx('ingested'), today: '2027-01-15' }).score).toBe(10);
+  });
+
+  it('every step has a reason; every penalty has a source and date', () => {
+    for (const id of ['bha', 'mit', 'potassium_bromate', 'titanium_dioxide']) {
+      const s = scoreIngredient(ing(id), store, ctx('ingested'));
+      for (const step of s.steps) {
+        expect(step.reason).toBeTruthy();
+        if (step.kind === 'penalty' || step.kind === 'cap') {
+          expect(step.source_url).toMatch(/^https:\/\//);
+          expect(step.as_of).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        }
+      }
+    }
+  });
+});
+
+describe('scoreProduct', () => {
+  it('position weights sum to 1 and decrease', () => {
+    const w = positionWeights(6);
+    expect(w.reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+    expect([...w].sort((a, b) => b - a)).toEqual(w);
+  });
+
+  it('sub-ingredients split their parent weight; parent is not scored', () => {
+    const r = product('chocolate (sugar, cocoa butter), salt', ctx('ingested'));
+    const [parent, sugar, butter, salt] = r.items;
+    expect(parent.isParent).toBe(true);
+    expect(parent.score).toBeUndefined();
+    expect(sugar.weight + butter.weight).toBeCloseTo(positionWeights(2)[0]);
+    expect(salt.weight).toBeCloseTo(positionWeights(2)[1]);
+  });
+
+  it('a critical flag caps at 39 (ethanol in a drink)', () => {
+    const r = product('Water, ethanol, sugar, natural flavors.', ctx('ingested'));
+    expect(r.score).toBe(39);
+    expect(r.cap?.ingredient).toBe('Ethanol');
+    expect(r.band).toBe('avoid');
+  });
+
+  it('a high flag caps at 49 (MIT in a leave-on lotion)', () => {
+    const r = product('Water, Glycerin, Methylisothiazolinone', ctx('leave-on'));
+    expect(r.score).toBe(49);
+  });
+
+  it('rinse-off moves MIT down to moderate: cap 59', () => {
+    const r = product('Water, Glycerin, Methylisothiazolinone', ctx('rinse-off'));
+    expect(r.score).toBe(59);
+  });
+
+  it('weak-evidence market disagreement does not cap (titanium dioxide in food)', () => {
+    const r = product('Sugar, titanium dioxide', ctx('ingested'));
+    expect(r.cap).toBeUndefined();
+  });
+
+  it('banned-elsewhere notes always show, with the use named', () => {
+    const r = product('Water, Sodium Laureth Sulfate, Methylisothiazolinone', ctx('rinse-off'));
+    const note = r.bannedElsewhere.find((n) => n.market === 'EU' && n.status === 'banned');
+    expect(note?.coversThisUse).toBe(false);
+    expect(note?.text).toBe(
+      'Methylisothiazolinone: Banned in EU leave-on products; allowed with limits rinse-off products. Allowed where you are.',
+    );
+  });
+
+  it('home-market phase-outs show as a note with the date', () => {
+    const r = product('Sugar, Red 3', ctx('ingested'));
+    const note = r.bannedElsewhere.find((n) => n.status === 'phasing out');
+    expect(note?.text).toBe('Red No. 3: Being phased out in US food by 2027-01-15.');
+  });
+
+  it('titanium dioxide note reads "allowed where you are" for a US user', () => {
+    const r = product('Sugar, titanium dioxide', ctx('ingested'));
+    expect(r.bannedElsewhere[0].text).toBe('Titanium dioxide: Banned in EU food. Allowed where you are.');
+  });
+
+  it('under 80% matched: incomplete, confidence scaled down', () => {
+    const r = product('Unobtainium, Glycerin, Mysterium, Fakeium', ctx('leave-on'));
+    expect(r.incomplete).toBe(true);
+    expect(r.unknowns).toEqual(['unobtainium', 'mysterium', 'fakeium']);
+    expect(r.confidence).toBeCloseTo(0.9 * r.matchedShare);
+    expect(r.headline).toMatch(/^Incomplete/);
+  });
+
+  it('nothing matched: no score, not "safe"', () => {
+    const r = product('Unobtainium', ctx('leave-on'));
+    expect(r.score).toBeNull();
+    expect(r.band).toBeNull();
+    expect(r.confidence).toBe(0);
+  });
+
+  it('avoid list always alerts, whatever the score', () => {
+    const r = product('Water, Glycerin', ctx('leave-on'), { avoidList: ['glycerin'] });
+    expect(r.score).toBe(98);
+    expect(r.alerts).toEqual(['Glycerin is on your avoid list']);
+  });
+
+  it('changing the rubric changes the score (numbers come from rubric.json)', () => {
+    const tweaked: Rubric = { ...defaultRubric, severity_caps: { ...defaultRubric.severity_caps, moderate: 55 } };
+    const r = scoreProduct(match(parse('Water, BHA').items, store), store, ctx('leave-on'), {}, tweaked);
+    expect(r.score).toBe(55);
+  });
+});

@@ -1,0 +1,79 @@
+import rubricJson from '../../rubric.json';
+import type { BandId, EvidenceLevel, HistoryOfUse, Severity } from './types';
+
+export interface FlagRule {
+  id: string;
+  authority: string;
+  classification: string;
+  endpoint: string;
+  penalty: number;
+  severity: Severity;
+  label: string;
+  meaning?: string;
+  topical_only?: boolean;
+  allergen?: boolean;
+  blocks_bonus?: boolean;
+}
+
+type Thresholds = number[];
+
+export interface Rubric {
+  version: string;
+  bands: { id: BandId; label: string; min: number; max: number }[];
+  base: Record<HistoryOfUse, number>;
+  novel_confidence_cap: number;
+  bonus: { evidence_level: EvidenceLevel; value: number; max_score: number };
+  confidence: { by_evidence_level: Record<EvidenceLevel, number>; provisional_multiplier: number };
+  undisclosed_mixture: { score: number; confidence: number };
+  flag_rules: FlagRule[];
+  market_rules: {
+    home_ban: { endpoint: string; score_cap: number; severity: Severity; label: string };
+    elsewhere: { endpoint: string; penalty: number; severity: Severity; statuses: string[]; label: string };
+    escalation: { when_severity: Severity; when_endpoint: string; and_banned_elsewhere: boolean; to: Severity };
+  };
+  severity_order: Severity[];
+  severity_caps: Partial<Record<Severity, number>>;
+  rinse_off: { topical_penalty_multiplier: number; severity_steps_down: number };
+  product: { position_weight: 'inverse_sqrt'; incomplete_below_matched_share: number; top_concerns: number };
+  matching: { fuzzy_threshold: number; fuzzy_candidate_floor: number };
+  nutrition: {
+    grade_ranges: Record<string, [number, number]>;
+    points_bounds: Record<string, Record<string, [number, number]>>;
+    tables: {
+      general: {
+        energy_kj: Thresholds; sugars: Thresholds; saturated_fat: Thresholds; salt: Thresholds;
+        protein: Thresholds; fibre: Thresholds; fvl_points: [number, number][];
+        protein_excluded_from_negative: number; red_meat_protein_cap: number; grades: [string, number][];
+      };
+      fats: {
+        energy_from_satfat_kj: Thresholds; satfat_ratio_pct: Thresholds; kj_per_g_satfat: number;
+        protein_excluded_from_negative: number; grades: [string, number][];
+      };
+      drink: {
+        energy_kj: Thresholds; sugars: Thresholds; protein: Thresholds; fvl_points: [number, number][];
+        sweetener_points: number; grades: [string, number][];
+      };
+    };
+  };
+}
+
+export const defaultRubric = rubricJson as unknown as Rubric;
+
+export function bandFor(score: number, rubric: Rubric = defaultRubric): BandId {
+  const s = Math.round(score);
+  const band = rubric.bands.find((b) => s >= b.min && s <= b.max);
+  return band ? band.id : 'avoid';
+}
+
+export function severityRank(sev: Severity, rubric: Rubric = defaultRubric): number {
+  return rubric.severity_order.indexOf(sev);
+}
+
+export function maxSeverity(a: Severity, b: Severity, rubric: Rubric = defaultRubric): Severity {
+  return severityRank(a, rubric) >= severityRank(b, rubric) ? a : b;
+}
+
+export function stepDown(sev: Severity, steps: number, rubric: Rubric = defaultRubric): Severity {
+  const i = Math.max(0, severityRank(sev, rubric) - steps);
+  return rubric.severity_order[i];
+}

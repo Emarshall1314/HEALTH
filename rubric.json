@@ -1,0 +1,111 @@
+{
+  "version": "1.0.0",
+  "description": "All scoring numbers live here. Changing this file and bumping version re-scores everything.",
+
+  "bands": [
+    { "id": "great", "label": "Great", "min": 80, "max": 100 },
+    { "id": "good", "label": "Good", "min": 60, "max": 79 },
+    { "id": "caution", "label": "Caution", "min": 40, "max": 59 },
+    { "id": "avoid", "label": "Avoid", "min": 0, "max": 39 }
+  ],
+
+  "base": {
+    "traditional": 100,
+    "long_commercial": 85,
+    "novel": 70
+  },
+  "novel_confidence_cap": 0.5,
+
+  "bonus": {
+    "evidence_level": "robust",
+    "value": 10,
+    "max_score": 100
+  },
+
+  "confidence": {
+    "by_evidence_level": { "robust": 0.9, "moderate": 0.7, "limited": 0.5, "none": 0.2 },
+    "provisional_multiplier": 0.8
+  },
+
+  "undisclosed_mixture": { "score": 50, "confidence": 0.3 },
+
+  "flag_rules": [
+    { "id": "iarc_1", "authority": "IARC", "classification": "Group 1", "endpoint": "cancer", "penalty": 70, "severity": "critical", "label": "known carcinogen (IARC Group 1)", "meaning": "Strong evidence it can cause cancer in humans at some exposure. Says nothing about the dose in this product." },
+    { "id": "iarc_2a", "authority": "IARC", "classification": "Group 2A", "endpoint": "cancer", "penalty": 50, "severity": "high", "label": "probable carcinogen (IARC 2A)", "meaning": "Limited human evidence plus sufficient animal evidence of cancer hazard." },
+    { "id": "iarc_2b", "authority": "IARC", "classification": "Group 2B", "endpoint": "cancer", "penalty": 35, "severity": "moderate", "label": "possible carcinogen (IARC 2B)", "meaning": "Limited evidence of cancer hazard. Hazard, not risk." },
+    { "id": "prop65_cancer", "authority": "Prop 65", "classification": "cancer", "endpoint": "cancer", "penalty": 20, "severity": "moderate", "label": "Prop 65 listed (cancer)", "meaning": "California lists it as known to cause cancer. Listing is about hazard, not the amount here." },
+    { "id": "prop65_repro", "authority": "Prop 65", "classification": "reproductive", "endpoint": "reproductive", "penalty": 25, "severity": "moderate", "label": "Prop 65 listed (reproductive harm)", "meaning": "California lists it as known to cause reproductive harm." },
+    { "id": "eu_repro", "authority": "EU CLP", "classification": "reproductive toxicant", "endpoint": "reproductive", "penalty": 25, "severity": "high", "label": "EU reproductive toxicant", "meaning": "Classified by the EU as toxic to reproduction." },
+    { "id": "ed_identified", "authority": "EU ED list", "classification": "identified", "endpoint": "endocrine", "penalty": 30, "severity": "high", "label": "endocrine disruptor (EU identified)", "meaning": "Identified by an EU authority as an endocrine disruptor." },
+    { "id": "ed_suspected", "authority": "EU ED list", "classification": "under assessment", "endpoint": "endocrine", "penalty": 15, "severity": "moderate", "label": "suspected endocrine disruptor", "meaning": "Under EU assessment as a possible endocrine disruptor; evidence not settled." },
+    { "id": "sensitizer", "authority": "EU fragrance allergen", "classification": "allergen", "endpoint": "sensitization", "penalty": 15, "severity": "low", "topical_only": true, "allergen": true, "label": "skin allergen", "meaning": "Can trigger skin allergy in sensitised people." },
+    { "id": "strong_sensitizer", "authority": "EU SCCS", "classification": "strong sensitizer", "endpoint": "sensitization", "penalty": 15, "severity": "high", "topical_only": true, "allergen": true, "label": "strong skin sensitizer", "meaning": "Frequent cause of contact allergy; EU bans it in leave-on products." },
+    { "id": "eu_annex_limit", "authority": "EU Annex III-VI", "classification": "allowed with limits", "endpoint": "regulatory", "penalty": 5, "severity": "none", "blocks_bonus": false, "label": "allowed with concentration limits (EU)", "meaning": "Permitted in cosmetics up to a maximum concentration." }
+  ],
+
+  "market_rules": {
+    "home_ban": { "endpoint": "regulatory", "score_cap": 10, "severity": "critical", "label": "banned for this use where you are" },
+    "elsewhere": { "endpoint": "regulatory", "penalty": 15, "severity": "none", "statuses": ["banned", "phasing out"], "label": "banned or restricted in another major market" },
+    "escalation": { "when_severity": "moderate", "when_endpoint": "cancer", "and_banned_elsewhere": true, "to": "high" }
+  },
+
+  "severity_order": ["none", "low", "moderate", "high", "critical"],
+  "severity_caps": { "moderate": 59, "high": 49, "critical": 39 },
+
+  "rinse_off": {
+    "topical_penalty_multiplier": 0.5,
+    "severity_steps_down": 1
+  },
+
+  "product": {
+    "position_weight": "inverse_sqrt",
+    "incomplete_below_matched_share": 0.8,
+    "top_concerns": 3
+  },
+
+  "matching": {
+    "fuzzy_threshold": 0.85,
+    "fuzzy_candidate_floor": 0.5
+  },
+
+  "nutrition": {
+    "grade_ranges": {
+      "A": [80, 100], "B": [60, 79], "C": [40, 59], "D": [20, 39], "E": [0, 19]
+    },
+    "points_bounds": {
+      "general": { "A": [-17, 0], "B": [1, 2], "C": [3, 10], "D": [11, 18], "E": [19, 55] },
+      "fats": { "A": [-17, -6], "B": [-5, 2], "C": [3, 10], "D": [11, 18], "E": [19, 55] },
+      "drink": { "B": [-18, 2], "C": [3, 6], "D": [7, 9], "E": [10, 54] }
+    },
+    "_tables_note": "Nutri-Score 2023 thresholds. Each array lists the lower-exclusive thresholds: points = number of thresholds the value is strictly greater than.",
+    "tables": {
+      "general": {
+        "energy_kj": [335, 670, 1005, 1340, 1675, 2010, 2345, 2680, 3015, 3350],
+        "sugars": [3.4, 6.8, 10, 14, 17, 20, 24, 27, 31, 34, 37, 41, 44, 48, 51],
+        "saturated_fat": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        "salt": [0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4, 2.6, 2.8, 3.0, 3.2, 3.4, 3.6, 3.8, 4.0],
+        "protein": [2.4, 4.8, 7.2, 9.6, 12, 14, 17],
+        "fibre": [3.0, 4.1, 5.2, 6.3, 7.4],
+        "fvl_points": [[40, 1], [60, 2], [80, 5]],
+        "protein_excluded_from_negative": 11,
+        "red_meat_protein_cap": 2,
+        "grades": [["A", 0], ["B", 2], ["C", 10], ["D", 18]]
+      },
+      "fats": {
+        "energy_from_satfat_kj": [120, 240, 360, 480, 600, 720, 840, 960, 1080, 1200],
+        "satfat_ratio_pct": [10, 16, 22, 28, 34, 40, 46, 52, 58, 64],
+        "kj_per_g_satfat": 37,
+        "protein_excluded_from_negative": 7,
+        "grades": [["A", -6], ["B", 2], ["C", 10], ["D", 18]]
+      },
+      "drink": {
+        "energy_kj": [30, 90, 150, 210, 240, 270, 300, 330, 360, 390],
+        "sugars": [0.5, 2, 3.5, 5, 6, 7, 8, 9, 10, 11],
+        "protein": [1.2, 1.5, 1.8, 2.1, 2.4, 2.7, 3.0],
+        "fvl_points": [[40, 2], [60, 4], [80, 6]],
+        "sweetener_points": 4,
+        "grades": [["B", 2], ["C", 6], ["D", 9]]
+      }
+    }
+  }
+}
