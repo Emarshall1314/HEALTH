@@ -100,8 +100,65 @@ export function fromOff(p: OffProduct): CachedProduct {
 
 export type ScanMethod = 'barcode' | 'label photo' | 'typed';
 
-export function recordScan(db: SQLiteDatabase, productId: string | null, method: ScanMethod, photoPath?: string) {
-  db.runSync('INSERT INTO scans (product_id, timestamp, method, photo_path) VALUES (?,?,?,?)', productId, new Date().toISOString(), method, photoPath ?? null);
+export interface ScanSnapshot {
+  barcode?: string;
+  method: ScanMethod;
+  photoPath?: string;
+  name?: string;
+  brand?: string;
+  ingredientsRaw: string;
+  useType: UseType;
+  source?: string;
+  nutriments?: Nutriments | null;
+  foodCategory?: FoodCategory | null;
+  novaGroup?: number;
+}
+
+export function recordScan(db: SQLiteDatabase, s: ScanSnapshot): number {
+  const r = db.runSync(
+    `INSERT INTO scans (product_id, timestamp, method, photo_path, name, brand, ingredients_raw, use_type, source, nutriments, food_category, nova_group)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+    s.barcode ?? null, new Date().toISOString(), s.method, s.photoPath ?? null, s.name ?? null, s.brand ?? null, s.ingredientsRaw,
+    s.useType, s.source ?? null, s.nutriments ? JSON.stringify(s.nutriments) : null, s.foodCategory ?? null, s.novaGroup ?? null,
+  );
+  return r.lastInsertRowId;
+}
+
+/** Update a scan in place (e.g. you added the nutrition panel after the first result). */
+export function updateScan(db: SQLiteDatabase, id: number, s: ScanSnapshot) {
+  db.runSync(
+    `UPDATE scans SET name=?, brand=?, ingredients_raw=?, use_type=?, source=?, nutriments=?, food_category=?, nova_group=? WHERE id=?`,
+    s.name ?? null, s.brand ?? null, s.ingredientsRaw, s.useType, s.source ?? null,
+    s.nutriments ? JSON.stringify(s.nutriments) : null, s.foodCategory ?? null, s.novaGroup ?? null, id,
+  );
+}
+
+export interface ScanRow extends ScanSnapshot { id: number; timestamp: string }
+
+type ScanDbRow = {
+  id: number; product_id: string | null; timestamp: string; method: ScanMethod; photo_path: string | null; name: string | null;
+  brand: string | null; ingredients_raw: string | null; use_type: UseType | null; source: string | null; nutriments: string | null;
+  food_category: FoodCategory | null; nova_group: number | null;
+};
+
+/** Newest first. Scans from before this was stored (no text) fall back to the cached product. */
+export function listScans(db: SQLiteDatabase, limit = 500): ScanRow[] {
+  const rows = db.getAllSync<ScanDbRow & { p_name: string | null; p_brand: string | null; p_text: string | null; p_use: UseType | null }>(
+    `SELECT s.*, p.name AS p_name, p.brand AS p_brand, p.ingredients_raw AS p_text, p.use_type AS p_use
+     FROM scans s LEFT JOIN products p ON p.barcode = s.product_id ORDER BY s.timestamp DESC LIMIT ?`, limit);
+  return rows
+    .filter((r) => r.ingredients_raw ?? r.p_text)
+    .map((r) => ({
+      id: r.id, timestamp: r.timestamp, method: r.method, ...(r.product_id && { barcode: r.product_id }),
+      ...(r.photo_path && { photoPath: r.photo_path }), name: r.name ?? r.p_name ?? undefined, brand: r.brand ?? r.p_brand ?? undefined,
+      ingredientsRaw: (r.ingredients_raw ?? r.p_text)!, useType: r.use_type ?? r.p_use ?? 'leave-on', source: r.source ?? undefined,
+      nutriments: r.nutriments ? (JSON.parse(r.nutriments) as Nutriments) : null, foodCategory: r.food_category,
+      ...(r.nova_group !== null && { novaGroup: r.nova_group }),
+    }));
+}
+
+export function deleteScan(db: SQLiteDatabase, id: number) {
+  db.runSync('DELETE FROM scans WHERE id = ?', id);
 }
 
 /** Names that matched nothing: queued for online lookup (Phase 5) and retried later. */

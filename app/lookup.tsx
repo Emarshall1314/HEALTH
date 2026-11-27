@@ -42,7 +42,7 @@ export default function Lookup() {
       }
       if (cancelled || !product) return;
       updateDraft({
-        name: product.name, brand: product.brand, source: product.source, useType: product.productType === 'food' ? 'ingested' : product.useType,
+        name: product.name, brand: product.brand, source: product.source, fetchedAt: product.fetchedAt, useType: product.productType === 'food' ? 'ingested' : product.useType,
         nutriments: product.nutriments, foodCategory: product.foodCategory, novaGroup: product.novaGroup,
       });
       if (!ingredientsLookUsable(product.ingredientsRaw, store)) {

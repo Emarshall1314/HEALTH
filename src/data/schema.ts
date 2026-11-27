@@ -105,4 +105,17 @@ export const MIGRATIONS: string[] = [
   -- seed_version, rubric_version, built_at. Lets the app tell which data it has.
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `,
+  `
+  -- Each scan keeps what was scored, so history works for photos and typed lists (no barcode)
+  -- and can be re-scored under the current rubric.
+  ALTER TABLE scans ADD COLUMN name TEXT;
+  ALTER TABLE scans ADD COLUMN brand TEXT;
+  ALTER TABLE scans ADD COLUMN ingredients_raw TEXT;
+  ALTER TABLE scans ADD COLUMN use_type TEXT;
+  ALTER TABLE scans ADD COLUMN source TEXT;
+  ALTER TABLE scans ADD COLUMN nutriments TEXT;
+  ALTER TABLE scans ADD COLUMN food_category TEXT;
+  ALTER TABLE scans ADD COLUMN nova_group INTEGER;
+  CREATE INDEX scans_time ON scans(timestamp);
+  `,
 ];

@@ -19,8 +19,10 @@ export interface Draft {
   photoUri?: string;
   /** OCR of the nutrition panel, before you check it in the form. */
   nutritionOcr?: string;
-  /** Set once the scan is in history, so revisiting the result doesn't log it twice. */
-  scanRecorded?: boolean;
+  /** History row for this scan, once saved; later changes update it instead of adding another. */
+  scanId?: number;
+  /** When the product data was fetched (barcode path), to show how old crowd data is. */
+  fetchedAt?: string;
 }
 
 let current: Draft = { method: 'typed', text: '', useType: null };
