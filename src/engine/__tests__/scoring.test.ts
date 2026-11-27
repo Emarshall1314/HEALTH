@@ -204,7 +204,7 @@ describe('scoreProduct', () => {
   });
 
   it('avoid list always alerts, whatever the score', () => {
-    const r = product('Water, Glycerin', ctx('leave-on'), { avoidList: ['glycerin'] });
+    const r = product('Water, Glycerin', ctx('leave-on'), { avoid: ['glycerin'] });
     expect(r.score).toBe(98);
     expect(r.alerts).toEqual(['Glycerin is on your avoid list']);
   });

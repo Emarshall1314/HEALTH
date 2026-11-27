@@ -5,8 +5,9 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { getPrefs, ingredientStore } from '../src/data/db';
-import { defaultRubric } from '../src/engine/rubric';
+import { getPrefs, ingredientStore, setAvoid } from '../src/data/db';
+import { activeRubric } from '../src/data/rubricStore';
+import { bumpDataVersion, useDataVersion } from '../src/state/dataVersion';
 import { scoreIngredient } from '../src/engine/scoreIngredient';
 import type { IngredientScore, ScoreStep, UseType } from '../src/engine/types';
 import { ConfidenceMeter, scoreColor, Section, SourceLink } from '../src/ui/bits';
@@ -42,19 +43,22 @@ function stepText(s: ScoreStep): { left: string; right: string } {
 export default function IngredientDetail() {
   const { id, use } = useLocalSearchParams<{ id: string; use?: UseType }>();
   const db = useSQLiteContext();
-  const store = useMemo(() => ingredientStore(db), [db]);
-  const prefs = useMemo(() => getPrefs(db), [db]);
+  const dataVersion = useDataVersion();
+  const store = useMemo(() => ingredientStore(db), [db, dataVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  const prefs = useMemo(() => getPrefs(db), [db, dataVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rubric = useMemo(() => activeRubric(db), [db, dataVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const ing = store.getIngredient(id);
   const [route, setRoute] = useState<UseType>(use ?? (ing?.domains === 'food' ? 'ingested' : 'leave-on'));
 
   const scores = useMemo(() => {
     if (!ing) return {} as Record<UseType, IngredientScore>;
     const today = new Date().toISOString().slice(0, 10);
-    return Object.fromEntries(ROUTES.map((r) => [r.use, scoreIngredient(ing, store, { useType: r.use, homeMarket: prefs.homeMarket, today })])) as Record<UseType, IngredientScore>;
-  }, [ing, store, prefs]);
+    return Object.fromEntries(ROUTES.map((r) => [r.use, scoreIngredient(ing, store, { useType: r.use, homeMarket: prefs.homeMarket, today }, rubric)])) as Record<UseType, IngredientScore>;
+  }, [ing, store, prefs, rubric]);
 
   if (!ing) return <View style={styles.page}><Text style={styles.muted}>Not in the database.</Text></View>;
   const cur = scores[route];
+  const avoided = prefs.avoid.includes(ing.id);
   const markets = store.marketStatusFor(ing.id);
   const ids = [ing.inci_name && `INCI ${ing.inci_name}`, ing.e_number, ing.cas_number && `CAS ${ing.cas_number}`].filter(Boolean).join(' · ');
   const relevantRoutes = ROUTES.filter((r) => ing.domains === 'both' || (ing.domains === 'food' ? r.use === 'ingested' : r.use !== 'ingested'));
@@ -64,6 +68,12 @@ export default function IngredientDetail() {
       <Text style={styles.title}>{ing.canonical_name}</Text>
       {!!ids && <Text style={styles.muted}>{ids}</Text>}
       <Text style={styles.muted}>{ing.category}</Text>
+      <Pressable
+        onPress={() => { setAvoid(db, avoided ? prefs.avoid.filter((a) => a !== ing.id) : [...prefs.avoid, ing.id]); bumpDataVersion(); }}
+        style={[styles.avoidBtn, avoided && styles.avoidOn]} accessibilityRole="switch" accessibilityState={{ checked: avoided }}
+      >
+        <Text style={[styles.avoidText, avoided && styles.avoidTextOn]}>{avoided ? '✓ On your avoid list (tap to remove)' : 'Add to my avoid list'}</Text>
+      </Pressable>
       <Text style={[styles.badge, ing.origin === 'LLM' && styles.badgeAi]}>
         {ing.status === 'curated' ? 'Reviewed entry' : ing.origin === 'LLM' ? 'AI-assessed, unreviewed' : 'Unreviewed entry (from public databases)'}
       </Text>
@@ -105,7 +115,7 @@ export default function IngredientDetail() {
         </View>
         <Text style={styles.small}>
           A flag only counts for the route it was found for. Within one health concern only the largest penalty counts; different concerns add up.
-          {route === 'rinse-off' ? ' Rinse-off products halve skin penalties, except bans and allergens.' : ''} Rules: rubric {defaultRubric.version}.
+          {route === 'rinse-off' ? ' Rinse-off products halve skin penalties, except bans and allergens.' : ''} Rules: rubric {rubric.version}.
         </Text>
       </Section>
 
@@ -154,6 +164,10 @@ const styles = StyleSheet.create({
   small: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   body: { color: colors.text, lineHeight: 21 },
   bold: { fontWeight: '700', color: colors.text },
+  avoidBtn: { alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.line, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.card },
+  avoidOn: { borderColor: colors.danger, backgroundColor: '#FDECEA' },
+  avoidText: { color: colors.text },
+  avoidTextOn: { color: colors.danger, fontWeight: '700' },
   badge: { alignSelf: 'flex-start', backgroundColor: colors.line, color: colors.text, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, fontSize: 12, overflow: 'hidden' },
   badgeAi: { backgroundColor: '#EDE7F6' },
   routes: { flexDirection: 'row', gap: 8 },

@@ -22,7 +22,7 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
 - `npm test` (Jest, engine only) · `npm run typecheck` · `npm run lint`
 - `EXPO_OFFLINE=1 npx expo install <pkg>` when api.expo.dev is unreachable
 - `npx expo run:android` builds and installs over USB; `npx eas-cli@latest build -p android --profile preview` builds an APK in the cloud
-- `npm run seed` / `seed:check` / `seed:bundle`: see tools/README.md
+- `npm run seed` / `seed:check` / `seed:bundle` / `update:keygen` / `update:make`: see tools/README.md
 
 ## Deviations from SPEC.md (deliberate)
 - Camera: `expo-camera` (SDK-matched, ML Kit barcode scanning on Android) instead of react-native-vision-camera.
@@ -32,3 +32,5 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   (provisional, labelled "AI-assessed"); the spec's review queue is a read-only list with a "don't use" option.
 - AI is provider-agnostic (Anthropic, OpenAI, Gemini, any OpenAI-compatible endpoint) over plain HTTP; see src/lookup/llm.
   All answers pass src/lookup/llm/validate.ts: reputable, actually-retrieved sources only. Cached 90 days (AI_REFRESH_DAYS).
+- Scores are never cached: everything (history included) is scored live with `activeRubric(db)`, so a rule change re-scores everything.
+- Not built: per-ingredient score overrides and the optional offline barcode pack.

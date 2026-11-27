@@ -47,3 +47,21 @@ The hotlist parser was written without seeing the saved page, so check the "Heal
 
 - UK, Australia/New Zealand and Japan status lists: no machine-readable sources found yet. SPEC.md says the AI step fills these gaps with cited, provisional entries.
 - Canada's Lists of Permitted Food Additives: only "allowed" rows, which don't change any score, so skipped for now.
+
+## Shipping database updates
+
+There are two ways new data reaches the phone. Neither touches your scans, settings, reviewed entries, AI-assessed entries or names the app learned online.
+
+**With an app update (no setup).** `npm run seed`, then `npm run seed:bundle`, then build the app. On first launch after installing the new APK, the app merges the newer bundled database into the existing one.
+
+**Online, without reinstalling (signed files on GitHub Releases).**
+
+1. Once: `npm run update:keygen`. This writes the private key to `tools/keys/update-signing.pem` (never committed; **back it up**, because without it you can't publish updates the installed app will accept) and puts the public key in `src/data/updateKey.ts`. Rebuild the app once so it trusts the key.
+2. Each update: keep a copy of the seed.db the phone has, rebuild, then:
+   ```bash
+   npm run update:make -- --from path/to/previous-seed.db
+   ```
+   This writes `tools/out/updates/<from>__<to>.json` (signed) and `latest.json`.
+3. Attach `latest.json` and **all** the diff files to a GitHub Release on the project repo and mark it "latest". The app checks at most once a day, follows the chain of diffs from whatever version it has, verifies every signature, and applies each one in a transaction.
+
+If `rubric.json`'s version changed, the update carries the new rules, and every score (history included) is recalculated with them.

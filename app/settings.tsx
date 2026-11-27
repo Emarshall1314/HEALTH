@@ -6,7 +6,10 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, Tex
 
 import { getPrefs, getSetting, setHomeMarket } from '../src/data/db';
 import type { Market } from '../src/engine/types';
-import { resolveInBackground } from '../src/lookup/background';
+import { exportTable } from '../src/data/exportCsv';
+import { activeRubric } from '../src/data/rubricStore';
+import { UPDATE_PUBLIC_KEY } from '../src/data/updateKey';
+import { checkUpdatesInBackground, resolveInBackground } from '../src/lookup/background';
 import { AI_REFRESH_DAYS } from '../src/lookup/config';
 import { PROVIDERS, askProvider } from '../src/lookup/llm/providers';
 import { activeLlmConfig, forgetKey, loadLlmSettings, saveLlmSettings, type LlmSettings } from '../src/lookup/llm/settings';
@@ -14,6 +17,7 @@ import type { ProviderId } from '../src/lookup/llm/types';
 import { validateEvidence } from '../src/lookup/llm/validate';
 import { bumpDataVersion } from '../src/state/dataVersion';
 import { Button } from '../src/ui/Button';
+import { AvoidSettings } from '../src/ui/AvoidSettings';
 import { Section } from '../src/ui/bits';
 import { colors } from '../src/ui/theme';
 
@@ -30,6 +34,20 @@ export default function Settings() {
   const [hasKey, setHasKey] = useState(false);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState('');
+
+  const checkNow = async () => {
+    setUpdateStatus('…');
+    const r = await checkUpdatesInBackground(db, true);
+    setUpdateStatus(
+      !r ? 'A check is already running.'
+        : r.status === 'updated' ? `Updated to ${r.to}.`
+        : r.status === 'up-to-date' ? 'Up to date.'
+        : r.status === 'no-path' ? `No update path from ${r.from} to ${r.latest}; reinstall the latest app.`
+        : r.status === 'error' ? `Couldn't update: ${r.message}`
+        : 'Not set up.',
+    );
+  };
 
   const apply = (s: LlmSettings, p?: ProviderId) => {
     const prov = p ?? s.provider;
@@ -130,9 +148,26 @@ export default function Settings() {
         {hasKey && <Button label="Forget this provider's key" kind="secondary" onPress={async () => { await forgetKey(provider); setHasKey(false); setStatus('Key removed.'); }} />}
       </Section>
 
-      <Section title="Data">
+      <AvoidSettings />
+
+      <Section title="Database">
+        <Text style={styles.small}>
+          Ingredient data {db.getFirstSync<{ value: string }>("SELECT value FROM meta WHERE key = 'seed_version'")?.value ?? 'unknown'} · scoring rules {activeRubric(db).version}
+        </Text>
+        <Text style={styles.small}>
+          {UPDATE_PUBLIC_KEY ? 'Updates are checked once a day. New rules re-score everything, including history.' : 'Online database updates are not set up yet (no signing key). New data still arrives with app updates.'}
+        </Text>
+        {!!UPDATE_PUBLIC_KEY && <Button label={updateStatus === '…' ? 'Checking…' : 'Check for updates now'} kind="secondary" onPress={checkNow} />}
+        {!!updateStatus && updateStatus !== '…' && <Text style={styles.status}>{updateStatus}</Text>}
         <Pressable onPress={() => router.push('/ai-entries')}><Text style={styles.link}>AI-assessed ingredients ›</Text></Pressable>
-        <Text style={styles.small}>Database {db.getFirstSync<{ value: string }>("SELECT value FROM meta WHERE key = 'seed_version'")?.value ?? 'unknown'}</Text>
+        <Text style={styles.label}>Export as CSV</Text>
+        <View style={styles.chips}>
+          {(['scans', 'ingredients', 'flags', 'market_status'] as const).map((t) => (
+            <Pressable key={t} style={styles.chip} onPress={() => exportTable(db, t).catch((e) => setUpdateStatus(`Export failed: ${(e as Error).message}`))}>
+              <Text style={styles.chipText}>{t === 'scans' ? 'My scans' : t === 'market_status' ? 'Market status' : t[0].toUpperCase() + t.slice(1)}</Text>
+            </Pressable>
+          ))}
+        </View>
       </Section>
     </ScrollView>
   );

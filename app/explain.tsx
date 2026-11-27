@@ -8,8 +8,8 @@ import { useAnalysis } from '../src/ui/useAnalysis';
 
 export default function Explain() {
   const { kind } = useLocalSearchParams<{ kind: 'ingredients' | 'nutrition' }>();
-  const { analysis } = useAnalysis();
-  const lines = kind === 'nutrition' && analysis.nutrition ? explainNutrition(analysis.nutrition) : explainProduct(analysis.ingredients);
+  const { analysis, rubric } = useAnalysis();
+  const lines = kind === 'nutrition' && analysis.nutrition ? explainNutrition(analysis.nutrition, rubric) : explainProduct(analysis.ingredients, rubric);
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       <Text style={styles.title}>{kind === 'nutrition' ? 'Nutrition score' : 'Ingredient score'}</Text>

@@ -1,5 +1,6 @@
 // Product score: position-weighted average with a worst-ingredient ceiling.
 import { bandFor, defaultRubric, severityRank, type Rubric } from './rubric';
+import { personalAlert } from './personal';
 import { bannedElsewhereNotes, scoreIngredient } from './scoreIngredient';
 import type {
   BannedElsewhereNote, Concern, IngredientScore, IngredientStore, MatchResult, ProductItemResult,
@@ -7,7 +8,10 @@ import type {
 } from './types';
 
 export interface PersonalPrefs {
-  avoidList?: string[]; // ingredient ids
+  /** Ingredient ids, tag ids ("tag:paraben") and words ("text:peanut", matched against the label text). */
+  avoid?: string[];
+  /** Sensitivity ids ("fragrance-allergy", "pregnancy", ...). */
+  sensitivities?: string[];
 }
 
 /** 1/sqrt(i) position weights, normalized to sum to `total`. */
@@ -57,6 +61,15 @@ export function scoreProduct(
   let wSum = 0, sSum = 0, cSum = 0, totalW = 0;
   let worst: { score: IngredientScore; severity: Severity } | undefined;
 
+  // Words you avoid are checked against the label text itself, so they alert even for unknown ingredients.
+  const words = (prefs.avoid ?? []).filter((a) => a.startsWith('text:')).map((a) => a.slice(5).toLowerCase()).filter(Boolean);
+  for (const leaf of leaves) {
+    const text = `${leaf.match.item.raw} ${leaf.match.ingredient?.canonical_name ?? ''}`.toLowerCase();
+    for (const w of words) {
+      const msg = `"${w}" is on your avoid list (${leaf.match.item.name})`;
+      if (text.includes(w) && !alerts.includes(msg)) alerts.push(msg);
+    }
+  }
   for (const leaf of leaves) {
     totalW += leaf.weight;
     const ing = leaf.match.ingredient;
@@ -79,7 +92,8 @@ export function scoreProduct(
       const k = `${n.ingredientId}|${n.market}|${n.use}|${n.status}`;
       if (!seenNotes.has(k)) { seenNotes.add(k); notes.push(n); }
     }
-    if (prefs.avoidList?.includes(ing.id)) alerts.push(`${ing.canonical_name} is on your avoid list`);
+    const alert = personalAlert(ing, s.concerns, { avoid: prefs.avoid ?? [], sensitivities: prefs.sensitivities ?? [] });
+    if (alert && !alerts.includes(alert)) alerts.push(alert);
   }
 
   const matchedShare = totalW > 0 ? wSum / totalW : 0;

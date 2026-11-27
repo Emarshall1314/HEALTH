@@ -1,18 +1,26 @@
 import { router, Stack } from 'expo-router';
 import { AppState, Pressable, Text, View } from 'react-native';
-import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
+import { SQLiteProvider, useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { useEffect } from 'react';
 
 import { DB_NAME, migrate } from '../src/data/db';
-import { resolveInBackground } from '../src/lookup/background';
+import { mergeBundledSeed } from '../src/data/bundledSeed';
+import { checkUpdatesInBackground, resolveInBackground } from '../src/lookup/background';
 import { colors } from '../src/ui/theme';
+
+/** Schema migrations, then merge a newer database that came with an app update. */
+async function initDb(db: SQLiteDatabase) {
+  await migrate(db);
+  try { await mergeBundledSeed(db); } catch { /* keep the current data; try again next launch */ }
+}
 
 /** Looks up unknown ingredients whenever the app opens or comes back to the foreground. */
 function BackgroundResolver() {
   const db = useSQLiteContext();
   useEffect(() => {
-    resolveInBackground(db);
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') resolveInBackground(db); });
+    const run = () => { resolveInBackground(db); checkUpdatesInBackground(db); };
+    run();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') run(); });
     return () => sub.remove();
   }, [db]);
   return null;
@@ -21,7 +29,7 @@ function BackgroundResolver() {
 export default function RootLayout() {
   return (
     // First launch copies the bundled seed database; later launches open the existing file.
-    <SQLiteProvider databaseName={DB_NAME} assetSource={{ assetId: require('../assets/seed.db') }} onInit={migrate}>
+    <SQLiteProvider databaseName={DB_NAME} assetSource={{ assetId: require('../assets/seed.db') }} onInit={initDb}>
       <BackgroundResolver />
       <Stack screenOptions={{ headerStyle: { backgroundColor: colors.bg }, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen

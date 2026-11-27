@@ -43,3 +43,4 @@ tools/cache/
 tools/out/
 tools/manual/*
 !tools/manual/README.md
+tools/keys/

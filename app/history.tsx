@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { deleteScan, getPrefs, ingredientStore, listScans, type ScanRow } from '../src/data/db';
+import { activeRubric } from '../src/data/rubricStore';
 import type { BandId } from '../src/engine/types';
 import { analyse } from '../src/pipeline';
 import { useDataVersion } from '../src/state/dataVersion';
@@ -27,8 +28,9 @@ export default function History() {
   const scored = useMemo(() => {
     const store = ingredientStore(db);
     const prefs = getPrefs(db);
+    const rubric = activeRubric(db);
     return rows.map((r) => {
-      const a = analyse({ ingredientsText: r.ingredientsRaw, useType: r.useType, homeMarket: prefs.homeMarket, prefs: { avoidList: prefs.avoidList }, nutriments: r.nutriments, foodCategory: r.foodCategory }, store);
+      const a = analyse({ ingredientsText: r.ingredientsRaw, useType: r.useType, homeMarket: prefs.homeMarket, prefs: { avoid: prefs.avoid, sensitivities: prefs.sensitivities }, nutriments: r.nutriments, foodCategory: r.foodCategory }, store, rubric);
       return { row: r, score: a.ingredients.score, band: a.ingredients.band, incomplete: a.ingredients.incomplete, nutrition: a.nutrition, alert: a.ingredients.alerts.length > 0 };
     });
   }, [rows, db, dataVersion]); // eslint-disable-line react-hooks/exhaustive-deps

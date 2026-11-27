@@ -173,11 +173,15 @@ export function recordUnknowns(db: SQLiteDatabase, names: string[]) {
   }
 }
 
-export interface Prefs { homeMarket: Market; avoidList: string[] }
+export interface Prefs { homeMarket: Market; avoid: string[]; sensitivities: string[] }
 
 export function getPrefs(db: SQLiteDatabase): Prefs {
-  const r = db.getFirstSync<{ home_market: Market; avoid_list: string }>('SELECT home_market, avoid_list FROM user_prefs WHERE id = 1');
-  return { homeMarket: r?.home_market ?? 'CA', avoidList: r ? (JSON.parse(r.avoid_list) as string[]) : [] };
+  const r = db.getFirstSync<{ home_market: Market; avoid_list: string; sensitivities: string }>('SELECT home_market, avoid_list, sensitivities FROM user_prefs WHERE id = 1');
+  return {
+    homeMarket: r?.home_market ?? 'CA',
+    avoid: r ? (JSON.parse(r.avoid_list) as string[]) : [],
+    sensitivities: r ? (JSON.parse(r.sensitivities) as string[]) : [],
+  };
 }
 
 // ---------------- settings ----------------
@@ -189,6 +193,14 @@ export function getSetting(db: Pick<SQLiteDatabase, 'getFirstSync'>, key: string
 export function setSetting(db: Pick<SQLiteDatabase, 'runSync'>, key: string, value: string | null) {
   if (value === null) db.runSync('DELETE FROM app_settings WHERE key = ?', key);
   else db.runSync('INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, value);
+}
+
+export function setAvoid(db: Pick<SQLiteDatabase, 'runSync'>, avoid: string[]) {
+  db.runSync('UPDATE user_prefs SET avoid_list = ? WHERE id = 1', JSON.stringify([...new Set(avoid)]));
+}
+
+export function setSensitivities(db: Pick<SQLiteDatabase, 'runSync'>, ids: string[]) {
+  db.runSync('UPDATE user_prefs SET sensitivities = ? WHERE id = 1', JSON.stringify([...new Set(ids)]));
 }
 
 export function setHomeMarket(db: SQLiteDatabase, market: Market) {

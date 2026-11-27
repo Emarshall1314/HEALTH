@@ -11,7 +11,7 @@ describe('app database over the shipped seed', () => {
   it('migrates the bundled seed to the current schema', async () => {
     await migrate(db);
     expect((db.getFirstSync('PRAGMA user_version') as { user_version: number }).user_version).toBe(MIGRATIONS.length);
-    expect(getPrefs(db)).toEqual({ homeMarket: 'CA', avoidList: [] });
+    expect(getPrefs(db)).toEqual({ homeMarket: 'CA', avoid: [], sensitivities: [] });
   });
 
   it('scores a label against the real seed, fully offline', () => {

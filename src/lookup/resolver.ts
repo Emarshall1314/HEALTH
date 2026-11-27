@@ -48,7 +48,7 @@ function createFromIdentity(db: AppDb, raw: string, idn: Identity): string {
      VALUES (?,?,?,?,?,?,'none','long_commercial',0,'provisional','OFF',?,?)`,
     id, idn.canonicalName, idn.eNumber ?? null, idn.cas ?? null, 'identified online', idn.domains, defaultRubric.version, idn.sourceUrl,
   );
-  for (const n of [raw, idn.canonicalName, ...idn.synonyms]) addSynonym(db, n, id, 'common');
+  for (const n of [raw, idn.canonicalName, ...idn.synonyms]) addSynonym(db, n, id, 'learned');
   const { flags, market } = hazardsFor(syncAdapter(db as SQLiteDatabase), id, { cas: idn.cas, eNumber: idn.eNumber, names: [raw, idn.canonicalName, ...idn.synonyms] });
   for (const f of flags) db.runSync('INSERT INTO flags (ingredient_id, authority, classification, route, detail, as_of, source_url) VALUES (?,?,?,?,?,?,?)', id, f.authority, f.classification, f.route, f.detail ?? null, f.as_of, f.source_url);
   for (const m of market) db.runSync('INSERT OR IGNORE INTO market_status (ingredient_id, market, use, status, effective_date, reason, source_url, as_of) VALUES (?,?,?,?,?,?,?,?)', id, m.market, m.use, m.status, m.effective_date ?? null, m.reason, m.source_url, m.as_of);
@@ -123,7 +123,7 @@ export async function resolvePending(db: AppDb, opts: { fetchImpl?: typeof fetch
       const s = store();
       const existing = (idn.cas && s.findByCas(idn.cas)) || (idn.eNumber && s.findByENumber(idn.eNumber)) || s.findExact(normalizeName(idn.canonicalName));
       if (existing) {
-        addSynonym(db, u.raw_text, existing.id, 'common');
+        addSynonym(db, u.raw_text, existing.id, 'learned'); // 'learned' synonyms survive database updates
         resolved(u, existing.id);
         report.identified++;
         continue;

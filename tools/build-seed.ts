@@ -145,7 +145,8 @@ async function main() {
       refRows++;
     }
   }
-  const seedVersion = `${today().replace(/-/g, '.')}+rubric.${defaultRubric.version}`;
+  // Sortable build stamp (UTC): a newer build always compares greater.
+  const seedVersion = new Date().toISOString().slice(0, 16).replace(/[-T:]/g, '.').replace(/\.(\d\d)\.(\d\d)$/, '.$1$2');
   const insMeta = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
   insMeta.run('seed_version', seedVersion);
   insMeta.run('rubric_version', defaultRubric.version);

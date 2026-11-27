@@ -7,16 +7,19 @@
     "expo": "~58.1.0",
     "expo-camera": "~58.0.14",
     "expo-constants": "~58.0.16",
+    "expo-file-system": "~58.0.15",
     "expo-image-manipulator": "~58.0.16",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.33",
     "expo-secure-store": "~58.0.3",
+    "expo-sharing": "~58.0.24",
     "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.5",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "~4.30.1"
+    "react-native-screens": "~4.30.1",
+    "tweetnacl": "^1.0.3"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -44,7 +47,9 @@
     "seed:check": "tsx tools/check-fixtures.ts",
     "seed:draft": "NODE_USE_ENV_PROXY=1 tsx tools/draft.ts",
     "seed:review": "tsx tools/review.ts",
-    "seed:bundle": "cp tools/out/seed.db assets/seed.db && echo bundled assets/seed.db"
+    "seed:bundle": "tsx tools/bundle.ts",
+    "update:keygen": "tsx tools/keygen.ts",
+    "update:make": "tsx tools/make-update.ts"
   },
   "private": true
 }

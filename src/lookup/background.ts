@@ -2,6 +2,9 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useSyncExternalStore } from 'react';
 
+import { expoDiffDb } from '../data/expoDiffDb';
+import { UPDATE_MANIFEST_URL, UPDATE_PUBLIC_KEY } from '../data/updateKey';
+import { checkForUpdates, settingsOf, type UpdateResult } from '../data/updates';
 import { bumpDataVersion } from '../state/dataVersion';
 import { activeLlmConfig } from './llm/settings';
 import { resolvePending, type ResolveReport } from './resolver';
@@ -16,6 +19,21 @@ export const lastResolveReport = () => last;
 /** True while a lookup run is in progress (for "Looking up…" messages). */
 export function useResolving(): boolean {
   return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => running !== null);
+}
+
+let updating = false;
+
+/** Database update check (at most once a day; see src/data/updates.ts). */
+export async function checkUpdatesInBackground(db: SQLiteDatabase, force = false): Promise<UpdateResult | null> {
+  if (updating) return null;
+  updating = true;
+  try {
+    const r = await checkForUpdates(expoDiffDb(db), { publicKey: UPDATE_PUBLIC_KEY, manifestUrl: UPDATE_MANIFEST_URL, settings: settingsOf(db), force });
+    if (r.status === 'updated') bumpDataVersion();
+    return r;
+  } finally {
+    updating = false;
+  }
 }
 
 export function resolveInBackground(db: SQLiteDatabase): Promise<ResolveReport | null> {
