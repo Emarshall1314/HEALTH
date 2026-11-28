@@ -161,6 +161,12 @@ export function listScans(db: SQLiteDatabase, limit = 500): ScanRow[] {
     }));
 }
 
+/** Name a product you scanned or photographed (it was "Unnamed product"): the saved product and this scan. */
+export function nameProduct(db: SQLiteDatabase, name: string, opts: { barcode?: string; scanId?: number }) {
+  if (opts.barcode) db.runSync('UPDATE products SET name = ? WHERE barcode = ?', name, opts.barcode);
+  if (opts.scanId !== undefined) db.runSync('UPDATE scans SET name = ? WHERE id = ?', name, opts.scanId);
+}
+
 export function deleteScan(db: SQLiteDatabase, id: number) {
   db.runSync('DELETE FROM scans WHERE id = ?', id);
 }

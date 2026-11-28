@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { recordScan, recordUnknowns, saveProduct, updateScan, type ScanSnapshot } from '../src/data/db';
+import { nameProduct, recordScan, recordUnknowns, saveProduct, updateScan, type ScanSnapshot } from '../src/data/db';
 import type { DietFit } from '../src/engine/diet';
 import { resolveInBackground, useResolving } from '../src/lookup/background';
 import { getDraft, resetDraft, updateDraft } from '../src/state/draft';
@@ -12,7 +12,7 @@ import { ago, scoreColor, SourceLink } from '../src/ui/bits';
 import { Button } from '../src/ui/Button';
 import { backToScan, photoStep } from '../src/ui/nav';
 import { IngredientSheet } from '../src/ui/IngredientSheet';
-import { Card, GradeBadge, Ionicons, Notice, Screen, ScoreRing, SectionTitle, type IconName } from '../src/ui/kit';
+import { Card, GradeBadge, Input, Ionicons, Notice, Screen, ScoreRing, SectionTitle, type IconName } from '../src/ui/kit';
 import { bandLabel, colors, displayName, radius, space, type, useShort } from '../src/ui/theme';
 import { useAnalysis } from '../src/ui/useAnalysis';
 
@@ -64,6 +64,18 @@ export default function Result() {
   const leaves = s.items.filter((i) => !i.isParent);
   const web = draft.source === 'web';
   const crowd = draft.method === 'barcode' || web;
+  // A barcode that isn't in the open databases, with the list you photographed for it earlier.
+  const ownPhoto = draft.method === 'barcode' && draft.source === 'label photo';
+  const hasName = !!draft.name && draft.name !== 'Unnamed product';
+  const [naming, setNaming] = useState(false);
+  const [nameText, setNameText] = useState('');
+  const saveName = () => {
+    const n = nameText.trim();
+    if (!n) return;
+    updateDraft({ name: n });
+    nameProduct(db, n, { barcode: draft.barcode, scanId: getDraft().scanId });
+    setNaming(false);
+  };
   const webHost = web && draft.sourceUrl ? draft.sourceUrl.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] : null;
   const notes = showAllNotes ? s.bannedElsewhere : s.bannedElsewhere.slice(0, 2);
   const sheetScore = leaves.find((l) => l.score?.ingredientId === sheet)?.score;
@@ -72,11 +84,27 @@ export default function Result() {
     <Screen>
       {/* What was scanned */}
       <View style={{ gap: 2 }}>
-        <Text style={type.title}>{draft.name ? displayName(draft.name) : useType === 'ingested' ? 'Food product' : 'Personal-care product'}</Text>
+        <Text style={type.title}>{hasName ? displayName(draft.name!) : useType === 'ingested' ? 'Food product' : 'Personal-care product'}</Text>
         <Text style={type.small}>
-          {[draft.brand, useShort[useType], crowd ? `${web ? `List found online${webHost ? ` (${webHost})` : ''}` : SOURCE_NAMES[draft.source ?? 'OFF'] ?? draft.source}${draft.fetchedAt ? `, fetched ${ago(draft.fetchedAt)}` : ''}` : draft.method === 'label photo' ? 'From your label photo' : 'Typed in'].filter(Boolean).join(' · ')}
+          {[draft.brand, useShort[useType], ownPhoto ? `From your label photo, saved ${ago(draft.fetchedAt) ?? 'earlier'}` : crowd ? `${web ? `List found online${webHost ? ` (${webHost})` : ''}` : SOURCE_NAMES[draft.source ?? 'OFF'] ?? draft.source}${draft.fetchedAt ? `, fetched ${ago(draft.fetchedAt)}` : ''}` : draft.method === 'label photo' ? 'From your label photo' : 'Typed in'].filter(Boolean).join(' · ')}
         </Text>
+        {!hasName && !naming && (
+          <Pressable onPress={() => setNaming(true)} hitSlop={8} accessibilityRole="button"><Text style={styles.how}>Add a name</Text></Pressable>
+        )}
+        {naming && (
+          <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center', marginTop: space.xs }}>
+            <Input style={{ flex: 1 }} value={nameText} onChangeText={setNameText} placeholder="e.g. Bulgogi marinade" autoFocus returnKeyType="done" onSubmitEditing={saveName} />
+            <Pressable onPress={saveName} hitSlop={8} accessibilityRole="button"><Text style={styles.how}>Save</Text></Pressable>
+          </View>
+        )}
       </View>
+
+      {ownPhoto && (
+        <Notice tone="info" icon="camera-outline">
+          {`This barcode isn't in Open Food Facts or Open Beauty Facts. The ingredients are from a label photo you took ${ago(draft.fetchedAt) ?? 'earlier'} and saved with it. Not this product, or badly read? Photograph the list again and it's replaced.`}
+        </Notice>
+      )}
+      {ownPhoto && <Button label="Photograph the list again" kind="secondary" icon="camera-outline" onPress={() => photoStep('label')} />}
 
       {web && (
         <Notice tone="warn" icon="globe-outline">

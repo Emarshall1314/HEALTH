@@ -447,3 +447,23 @@ describe('hold-to-burst', () => {
     await waitFor(() => expect(r.getPathname()).toBe('/crop'), { timeout: 10000 });
   });
 });
+
+describe('a barcode that only has your own earlier label photo', () => {
+  it('says the list is your photo, offers to photograph it again, and lets you name the product', async () => {
+    const db = jest.requireMock('expo-sqlite').__testDb();
+    db.runSync(`INSERT OR REPLACE INTO products (barcode, name, product_type, use_type, ingredients_raw, source, fetched_at)
+      VALUES ('0776703888886', NULL, 'food', 'ingested', 'Soy sauce (water, wheat, soybean, salt), sugar, garlic', 'label photo', ?)`, new Date().toISOString());
+    routeFetch([[/api\/v3\/product\//, () => json({ status: 'failure' }, 404)]]);
+    const r = await start('/lookup?code=0776703888886');
+    await waitFor(() => expect(r.getPathname()).toBe('/result'), { timeout: 10000 });
+    expect(await screen.findByText(/From your label photo, saved today/)).toBeTruthy();
+    expect(screen.getByText(/isn't in Open Food Facts or Open Beauty Facts/)).toBeTruthy();
+    expect(screen.getByText('Photograph the list again')).toBeTruthy();
+
+    await press('Add a name');
+    await fireEvent.changeText(screen.getByPlaceholderText('e.g. Bulgogi marinade'), 'Bulgogi marinade');
+    await press('Save');
+    expect(await screen.findByText('Bulgogi marinade')).toBeTruthy();
+    expect(db.getFirstSync("SELECT name FROM products WHERE barcode = '0776703888886'")).toEqual({ name: 'Bulgogi marinade' });
+  });
+});
