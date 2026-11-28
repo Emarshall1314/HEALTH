@@ -176,7 +176,7 @@ export function scoreIngredient(
       source_url: homeBan.source_url, as_of: homeBan.as_of, ruleId: 'home_ban',
     });
     concerns.push({
-      ruleId: 'home_ban', label: `banned in ${homeBan.market} for ${homeBan.use}`, severity: hb.severity,
+      ruleId: 'home_ban', label: `banned in ${marketName(homeBan.market)} for ${describeUse(homeBan.use)}`, severity: hb.severity,
       endpoint: hb.endpoint, source_url: homeBan.source_url, as_of: homeBan.as_of,
     });
     severity = hb.severity; // bans never step down
@@ -189,35 +189,55 @@ export function scoreIngredient(
   return { ingredientId: ingredient.id, name: ingredient.canonical_name, route, score, confidence, steps, concerns, severity };
 }
 
-/** Every ban / restriction / phase-out in a non-home market, whether or not it covers this use. */
+const MARKET_NAMES: Record<string, string> = { CA: 'Canada', US: 'the US', 'US-CA': 'California', EU: 'the EU', UK: 'the UK', 'AU/NZ': 'Australia/New Zealand', JP: 'Japan' };
+const marketName = (m: string) => MARKET_NAMES[m] ?? m;
+const RANK: Record<string, number> = { allowed: 0, restricted: 1, 'phasing out': 2, banned: 3 };
+
+/**
+ * One note per market with a ban, phase-out or restriction, always naming the product types it covers,
+ * even when this product is a different type ("Banned in Canada for leave-on products; allowed with limits
+ * for rinse-off products"). The only thing left out is a ban where you live that covers this product:
+ * that is already the critical flag on the score.
+ */
 export function bannedElsewhereNotes(
   ingredient: Ingredient,
   store: Pick<IngredientStore, 'marketStatusFor'>,
   ctx: ScoringContext,
 ): BannedElsewhereNote[] {
   const productUse = marketUseFor(ctx.useType);
-  const all = store.marketStatusFor(ingredient.id);
-  const home = all.filter((m) => isHomeMarket(m.market, ctx.homeMarket));
+  const all = store.marketStatusFor(ingredient.id).filter((m) => m.status !== 'allowed');
+  const homeRows = store.marketStatusFor(ingredient.id).filter((m) => isHomeMarket(m.market, ctx.homeMarket) && coversUse(m.use, productUse));
+  const homeHere = homeRows.sort((x, y) => RANK[y.status] - RANK[x.status])[0];
   const notes: BannedElsewhereNote[] = [];
-  for (const ms of all) {
-    if (ms.status === 'allowed') continue;
-    if (isHomeMarket(ms.market, ctx.homeMarket)) continue; // a ban where you live is a critical flag, not a note
-    const covers = coversUse(ms.use, productUse);
-    const what = ms.status === 'phasing out'
-      ? `being phased out in ${ms.market} ${describeUse(ms.use)}${ms.effective_date ? ` by ${ms.effective_date}` : ''}`
-      : `${ms.status === 'banned' ? 'Banned' : 'Restricted'} in ${ms.market} ${describeUse(ms.use)}`;
-    let text = `${ingredient.canonical_name}: ${what.charAt(0).toUpperCase()}${what.slice(1)}`;
-    if (!covers) {
-      const allowedHere = all.find((m) => m.market === ms.market && coversUse(m.use, productUse) && m.status !== 'banned');
-      if (allowedHere) text += `; ${allowedHere.status === 'restricted' ? 'allowed with limits' : 'allowed'} ${describeUse(allowedHere.use)}`;
+
+  for (const market of [...new Set(all.map((m) => m.market))]) {
+    const rows = all.filter((m) => m.market === market);
+    const home = isHomeMarket(market, ctx.homeMarket);
+    const bans = rows.filter((m) => m.status === 'banned' || m.status === 'phasing out');
+    const coversHere = bans.some((m) => coversUse(m.use, productUse));
+    if (home && coversHere) continue; // already the critical flag
+    const where = `${marketName(market)}${home ? ' (where you live)' : ''}`;
+    const parts: string[] = [];
+    for (const m of bans) {
+      parts.push(m.status === 'phasing out'
+        ? `Being phased out in ${where} for ${describeUse(m.use)}${m.effective_date ? ` by ${m.effective_date}` : ''}`
+        : `Banned in ${where} for ${describeUse(m.use)}`);
     }
-    const homeOk = home.every((h) => h.status === 'allowed');
-    if (!isHomeMarket(ms.market, ctx.homeMarket) && homeOk) text += '. Allowed where you are';
+    // How this product's type is treated in that market.
+    const here = rows.find((m) => coversUse(m.use, productUse) && m.status === 'restricted');
+    if (parts.length && !coversHere) parts.push(here ? `allowed with limits for ${describeUse(productUse)}` : `allowed for ${describeUse(productUse)}`);
+    if (!parts.length && here) parts.push(`Restricted in ${where} for ${describeUse(here.use)}`);
+    if (!parts.length) continue;
+    let text = `${ingredient.canonical_name}: ${parts.join('; ')}`;
+    if (!home) {
+      text += !homeHere || homeHere.status === 'allowed' ? '. Allowed where you are' : homeHere.status === 'restricted' ? '. Allowed with limits where you are' : '';
+    }
     text += '.';
+    const main = bans[0] ?? here!;
     notes.push({
-      ingredientId: ingredient.id, ingredientName: ingredient.canonical_name, market: ms.market, use: ms.use,
-      status: ms.status, effective_date: ms.effective_date, reason: ms.reason, source_url: ms.source_url,
-      as_of: ms.as_of, coversThisUse: covers, text,
+      ingredientId: ingredient.id, ingredientName: ingredient.canonical_name, market: main.market, use: main.use,
+      status: main.status, effective_date: main.effective_date, reason: main.reason, source_url: main.source_url,
+      as_of: main.as_of, coversThisUse: coversHere, text,
     });
   }
   return notes;

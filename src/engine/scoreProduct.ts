@@ -158,7 +158,7 @@ export function scoreProduct(
   else if (cap) headline = `${cap.ingredient === PRODUCT ? 'Capped' : `Capped by ${cap.ingredient}`}: ${cap.reasons.join(', ')}.${cap.also?.length ? ` Also: ${cap.also.join('; ')}.` : ''}`;
   else if (issues.length) headline = `Why it's low: ${issues.join('; ')}.`;
   else if (topConcerns.length) headline = `Main concern: ${topConcerns[0].ingredient} (${topConcerns[0].concern.label}).`;
-  else headline = 'No flagged ingredients.';
+  else headline = notes.length ? 'No flagged ingredients for this kind of product. See the notes on bans for other uses or countries.' : 'No flagged ingredients.';
   if (incomplete && rounded !== null) headline = `Incomplete: ${Math.round(matchedShare * 100)}% of ingredients recognised. ${headline}`;
 
   return {

@@ -168,26 +168,26 @@ describe('scoreProduct', () => {
     const note = r.bannedElsewhere.find((n) => n.market === 'EU' && n.status === 'banned');
     expect(note?.coversThisUse).toBe(false);
     expect(note?.text).toBe(
-      'Methylisothiazolinone: Banned in EU leave-on products; allowed with limits rinse-off products. Allowed where you are.',
+      'Methylisothiazolinone: Banned in the EU for leave-on products; allowed with limits for rinse-off products. Allowed where you are.',
     );
   });
 
   it('phase-outs elsewhere show as a note with the date', () => {
     const r = product('Sugar, Red 3', ctx('ingested'));
     const note = r.bannedElsewhere.find((n) => n.status === 'phasing out');
-    expect(note?.text).toBe('Red No. 3: Being phased out in US food by 2027-01-15. Allowed where you are.');
+    expect(note?.text).toBe('Red No. 3: Being phased out in the US for food by 2027-01-15. Allowed where you are.');
   });
 
   it('a ban where you live is a critical flag, not a note', () => {
     const r = product('Sugar, Red 3', ctx('ingested', 'US'));
     expect(r.bannedElsewhere.find((n) => n.market === 'US')).toBeUndefined();
     expect(r.score).toBeLessThanOrEqual(39);
-    expect(r.headline).toMatch(/banned in US/);
+    expect(r.headline).toMatch(/banned in the US for food/);
   });
 
   it('titanium dioxide note reads "allowed where you are" for a US user', () => {
     const r = product('Sugar, titanium dioxide', ctx('ingested', 'US'));
-    expect(r.bannedElsewhere[0].text).toBe('Titanium dioxide: Banned in EU food. Allowed where you are.');
+    expect(r.bannedElsewhere[0].text).toBe('Titanium dioxide: Banned in the EU for food. Allowed where you are.');
   });
 
   it('under 80% matched: incomplete, confidence scaled down', () => {
