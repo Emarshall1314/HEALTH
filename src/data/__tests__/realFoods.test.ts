@@ -150,3 +150,20 @@ describe('personal care is judged on more than hazard listings', () => {
     expect(s.band).toBe('great');
   });
 });
+
+describe('Dove Sensitive Skin bar, Canada (0011111018808), exactly as in Open Beauty Facts', () => {
+  const db = seedCopy();
+  beforeAll(async () => { await migrate(db); });
+  const TEXT = 'SODIUM LAUROYL ISETHIONATE, STEARIC ACID, LAURIC ACID, SODIUM OLEATE, WATER (EAU), SODIUM ISETHIONATE, SODIUM STEARATE, COCAMIDOPROPYL BETAINE, GLYCERIN, SODIUM LAURATE, TETRASODIUM ETIDRONATE TETRASODIUM EDTA, SODIUM CHLORIDE, KAOLIN OR (OU) TITANIUM DIOXIDE.';
+  it('every ingredient is recognised, both alternatives included, no "ou"', () => {
+    const s = analyse({ ingredientsText: TEXT, useType: 'rinse-off', homeMarket: 'CA', today: '2026-11-28' }, ingredientStore(db)).ingredients;
+    expect(s.unknowns).toEqual([]);
+    expect(s.items.filter((i) => !i.isParent).map((i) => i.score?.name)).toEqual(expect.arrayContaining(['Tetrasodium Etidronate', 'Tetrasodium EDTA', 'Kaolin', 'Titanium Dioxide']));
+    expect(s.band).toBe('great');
+  });
+  it('"soybean or canola oil" means the oils', () => {
+    const s = analyse({ ingredientsText: 'Flour, soybean or canola oil, salt', useType: 'ingested', homeMarket: 'CA', today: '2026-11-28' }, ingredientStore(db)).ingredients;
+    const names = s.items.filter((i) => !i.isParent).map((i) => (i.score?.name ?? '').toLowerCase());
+    expect(names.some((n) => /soy.*oil/.test(n))).toBe(true);
+  });
+});

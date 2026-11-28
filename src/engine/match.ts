@@ -194,6 +194,16 @@ export function match(items: ParsedItem[], store: IngredientStore, rubric: Rubri
     // "tetrasodium etidronate"): when the name splits into ingredients that are all known exactly, the split wins.
     const approximate = m.method === 'fuzzy' || m.method === 'corrected';
     if (m.ingredient && !approximate) return [m];
+    // "Kaolin or titanium dioxide": the label lists alternatives; when each is known, both count.
+    const alternatives = i.children.length ? [] : normalizeName(i.name).split(/\s+(?:or|and\/or|ou|et\/ou|oder|o)\s+/).filter(Boolean);
+    if (alternatives.length > 1) {
+      // "soybean or canola oil": a one-word alternative shares the last one's head noun when that's a known name.
+      const lastWords = alternatives[alternatives.length - 1].split(' ');
+      const head = lastWords.length > 1 ? lastWords[lastWords.length - 1] : '';
+      const named = alternatives.map((a, k) => (k < alternatives.length - 1 && head && !a.includes(' ') && store.findExact(`${a} ${head}`) ? `${a} ${head}` : a));
+      const alts = named.map((a) => matchOne({ ...i, raw: a, name: a, children: [] }, store, rubric, budget));
+      if (alts.every((a) => a.ingredient && a.method !== 'fuzzy')) return alts;
+    }
     const parts = splitRunTogether(i, store, { allKnown: !!m.ingredient });
     return parts ? parts.map((p) => matchOne(p, store, rubric, budget)) : [m];
   });

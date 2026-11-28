@@ -187,3 +187,9 @@ describe('connectors', () => {
     expect(names(t).at(-1)).toMatch(/sugar|sucre/);
   });
 });
+
+describe('bilingual "or" in brackets', () => {
+  it('"(ou)" is a translation, not a sub-ingredient', () => {
+    expect(parse('Sodium chloride, kaolin or (ou) titanium dioxide.').items.at(-1)).toMatchObject({ name: 'kaolin or titanium dioxide', children: [] });
+  });
+});

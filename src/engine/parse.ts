@@ -23,7 +23,7 @@ const TAIL_BOILERPLATE = [
 ];
 
 /** Parenthetical notes that describe the parent rather than list sub-ingredients. */
-const QUALIFIER = /^(i{1,3}$|iv$|vi?$|to |for |from |as |added |processed |colou?r$|preservative$|\+\/-)/;
+const QUALIFIER = /^(i{1,3}$|iv$|vi?$|(ou|et|or|y|und|oder|o|e|and)$|to |for |from |as |added |processed |colou?r$|preservative$|\+\/-)/;
 
 /**
  * Makeup lists shade colorants after a "+/-" marker: "[+/- CI 77491, ...]", "+/-: ...",
