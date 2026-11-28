@@ -10,6 +10,7 @@ import { resolveInBackground, useResolving } from '../src/lookup/background';
 import { getDraft, resetDraft, updateDraft } from '../src/state/draft';
 import { ago, scoreColor, SourceLink } from '../src/ui/bits';
 import { Button } from '../src/ui/Button';
+import { backToScan, photoStep } from '../src/ui/nav';
 import { IngredientSheet } from '../src/ui/IngredientSheet';
 import { Card, GradeBadge, Ionicons, Notice, Screen, ScoreRing, SectionTitle, type IconName } from '../src/ui/kit';
 import { bandLabel, colors, displayName, radius, space, type, useShort } from '../src/ui/theme';
@@ -87,7 +88,7 @@ export default function Result() {
           <Text style={styles.how}>How? ›</Text>
         </Card>
         {isFood && (
-          <Card style={styles.scoreCard} onPress={a.nutrition ? () => router.push({ pathname: '/explain', params: { kind: 'nutrition' } }) : () => router.push({ pathname: '/', params: { mode: 'nutrition' } })}>
+          <Card style={styles.scoreCard} onPress={a.nutrition ? () => router.push({ pathname: '/explain', params: { kind: 'nutrition' } }) : () => photoStep('nutrition')}>
             <Text style={type.label}>Nutrition</Text>
             {a.nutrition ? (
               <>
@@ -98,14 +99,14 @@ export default function Result() {
               <>
                 <View style={styles.emptyRing}><Ionicons name="camera-outline" size={28} color={colors.faint} /></View>
                 <Text style={[type.small, { textAlign: 'center' }]}>No nutrition data.{'\n'}Tap to photograph the panel</Text>
-                <Pressable onPress={() => router.push({ pathname: '/nutrition', params: { from: 'result' } })} hitSlop={8} accessibilityRole="button"><Text style={styles.how}>or type the values ›</Text></Pressable>
+                <Pressable onPress={() => { updateDraft({ nutritionOcr: undefined }); router.push('/nutrition'); }} hitSlop={8} accessibilityRole="button"><Text style={styles.how}>or type the values ›</Text></Pressable>
               </>
             )}
             {draft.novaGroup !== undefined && <Text style={styles.nova}>NOVA {draft.novaGroup} of 4</Text>}
             {a.nutrition && (
               <View style={styles.gradeRow}>
                 <Text style={styles.how}>How? ›</Text>
-                <Pressable onPress={() => router.push({ pathname: '/nutrition', params: { from: 'result' } })} hitSlop={8} accessibilityRole="button" accessibilityLabel="Edit the nutrition values"><Text style={styles.how}>Edit</Text></Pressable>
+                <Pressable onPress={() => { updateDraft({ nutritionOcr: undefined }); router.push('/nutrition'); }} hitSlop={8} accessibilityRole="button" accessibilityLabel="Edit the nutrition values"><Text style={styles.how}>Edit</Text></Pressable>
               </View>
             )}
           </Card>
@@ -210,9 +211,9 @@ export default function Result() {
 
       {/* Actions */}
       <View style={{ gap: space.sm }}>
-        {crowd && <Button label="Check against the label" kind="secondary" icon="document-text-outline" onPress={() => router.push({ pathname: '/', params: { mode: 'label', keep: '1' } })} />}
+        {crowd && <Button label="Check against the label" kind="secondary" icon="document-text-outline" onPress={() => photoStep('label')} />}
         <Button label="Edit text or product type" kind="secondary" icon="create-outline" onPress={() => router.push('/review')} />
-        <Button label="Scan another" icon="scan-outline" onPress={() => { resetDraft(); router.dismissTo('/'); }} />
+        <Button label="Scan another" icon="scan-outline" onPress={() => { resetDraft(); backToScan(); }} />
       </View>
       <Text style={styles.disclaimer}>A decision aid for personal use, not medical advice. A hazard listing says something can cause harm, not that it does at the amount in this product.</Text>
 

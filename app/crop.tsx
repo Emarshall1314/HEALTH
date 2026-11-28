@@ -3,7 +3,7 @@
 import { recognizeText, type Text as OcrText } from '@infinitered/react-native-mlkit-text-recognition';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, PanResponder, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { findRegion, textInBox, type Box } from '../src/scan/findRegion';
@@ -78,6 +78,10 @@ export default function Crop() {
     return { move: make('move'), tl: make('tl'), br: make('br') };
   });
 
+  // Reading can take a moment; if you press back meanwhile, don't navigate from a screen that's gone.
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+
   const use = async () => {
     if (!st) return;
     setBusy(true);
@@ -94,6 +98,7 @@ export default function Crop() {
         const saved = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.95 });
         text = (await recognizeText(saved.uri)).text;
       }
+      if (!mounted.current) return;
       if (!text.trim()) throw new Error('No text found in the box. Try again closer, flatter, with more light.');
       if (purpose === 'nutrition') {
         updateDraft({ nutritionOcr: text });

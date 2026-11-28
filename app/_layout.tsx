@@ -60,6 +60,7 @@ export default function RootLayout() {
             ),
           }}
         />
+        <Stack.Screen name="camera" options={({ route }) => ({ title: (route.params as { mode?: string } | undefined)?.mode === 'nutrition' ? 'Nutrition table' : 'Ingredient label' })} />
         <Stack.Screen name="lookup" options={{ title: '' }} />
         <Stack.Screen name="crop" options={{ title: 'Adjust the box' }} />
         <Stack.Screen name="review" options={{ title: 'Check the ingredients' }} />

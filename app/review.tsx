@@ -1,6 +1,5 @@
 // Check the ingredient text before scoring. Recognised names are confirmed, auto-corrected ones show
 // what they were matched as, and near-misses offer a one-tap fix that the app remembers.
-import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -12,6 +11,7 @@ import type { MatchResult, UseType } from '../src/engine/types';
 import { bumpDataVersion, useDataVersion } from '../src/state/dataVersion';
 import { getDraft, updateDraft } from '../src/state/draft';
 import { Button } from '../src/ui/Button';
+import { goToResult, retake, useConfirmDiscard, usePreviousRoute } from '../src/ui/nav';
 import { Card, Ionicons, Pill, Screen, SectionTitle, Segmented } from '../src/ui/kit';
 import { colors, displayName, radius, space, type } from '../src/ui/theme';
 
@@ -40,9 +40,11 @@ export default function Review() {
   const dataVersion = useDataVersion();
   const store = useMemo(() => ingredientStore(db), [db, dataVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const draft = getDraft();
+  const previous = usePreviousRoute();
   const [text, setText] = useState(draft.text);
   const [useType, setUseType] = useState<UseType | null>(draft.useType);
   const settled = useSettled(text);
+  const leave = useConfirmDiscard(text.trim() !== '' && (text !== draft.text || useType !== draft.useType), 'The ingredient list');
 
   const preview = useMemo(() => leaves(match(parse(settled).items, store)), [settled, store]);
   const secs = useMemo(() => sections(settled), [settled]);
@@ -59,7 +61,8 @@ export default function Review() {
   const go = () => {
     if (!useType) return;
     updateDraft({ text, useType });
-    router.replace('/result');
+    leave();
+    goToResult();
   };
 
   return (
@@ -123,7 +126,7 @@ export default function Review() {
       </View>
 
       <Button label={useType ? 'Score it' : 'Choose a product type first'} icon="arrow-forward" onPress={go} disabled={!useType || !text.trim()} />
-      {draft.method === 'label photo' && <Pill label="Retake photo" icon="camera" onPress={() => router.replace({ pathname: '/', params: { mode: 'label', keep: '1' } })} />}
+      {draft.method === 'label photo' && <Pill label="Retake photo" icon="camera" onPress={() => { leave(); retake('label', previous); }} />}
     </Screen>
   );
 }

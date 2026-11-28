@@ -81,7 +81,7 @@ export default function AiEntries() {
           </Empty>
         )
       }
-      ListFooterComponent={aiOn === false && !rows.length ? <Button label="Open Settings" icon="settings-outline" kind="secondary" onPress={() => router.push('/settings')} /> : undefined}
+      ListFooterComponent={aiOn === false && !rows.length ? <Button label="Open Settings" icon="settings-outline" kind="secondary" onPress={() => router.dismissTo('/settings')} /> : undefined}
       renderItem={({ item: r }) => (
         <Card onPress={() => router.push({ pathname: '/ingredient', params: { id: r.id } })} style={r.status === 'rejected' && { opacity: 0.75 }}>
           <View style={styles.titleRow}>

@@ -53,4 +53,7 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
 - UI building blocks live in src/ui/kit.tsx (Screen, Card, Input, Pill, Segmented, ScoreRing, GradeBadge, Empty, Notice, Sheet)
   and src/ui/theme.ts; use them rather than one-off styles. Import Ionicons from '@expo/vector-icons/Ionicons' only
   (the package index pulls in every icon font).
+- Navigation (Android back): use src/ui/nav.ts. One result screen per scan: edits and extra photos return to it with
+  goToResult() (dismissTo), never push another. Extra photos for a scan use the /camera step route; the root camera
+  only runs while focused. Screens with typing use useConfirmDiscard.
 - "Don't use" on an AI entry (setEntryUsed) sticks: it is never refreshed or re-created; "Use again" undoes it.

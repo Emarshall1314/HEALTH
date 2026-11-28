@@ -10,6 +10,7 @@ import { lookupBarcode } from '../src/lookup/off';
 import { ingredientsLookUsable } from '../src/pipeline';
 import { updateDraft } from '../src/state/draft';
 import { Button } from '../src/ui/Button';
+import { goToResult, photoStep } from '../src/ui/nav';
 import { Ionicons } from '../src/ui/kit';
 import { colors, displayName, space, type } from '../src/ui/theme';
 
@@ -51,7 +52,7 @@ export default function Lookup() {
         return;
       }
       updateDraft({ text: product.ingredientsRaw! });
-      router.replace('/result');
+      goToResult();
     })();
     return () => { cancelled = true; };
   }, [code, db]);
@@ -70,7 +71,7 @@ export default function Lookup() {
       {state.name && <Text style={[type.title, { textAlign: 'center' }]}>{displayName(state.name)}</Text>}
       <Text style={[type.body, { textAlign: 'center' }]}>{state.reason}</Text>
       <Text style={[type.small, { textAlign: 'center' }]}>A photo of the ingredient label works offline and is the more reliable source anyway.</Text>
-      <Button label="Photograph the label" icon="camera" onPress={() => router.replace({ pathname: '/', params: { mode: 'label', keep: '1' } })} />
+      <Button label="Photograph the label" icon="camera" onPress={() => photoStep('label', 'replace')} />
       <Button label="Type it instead" kind="quiet" onPress={() => router.replace('/review')} />
     </View>
   );

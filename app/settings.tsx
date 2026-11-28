@@ -1,8 +1,8 @@
 // Settings: diets, things to always flag, where you live, the AI provider (any; key kept in secure storage), data.
-import { router } from 'expo-router';
+import { router, useNavigation, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { getDiets, getPrefs, getSetting, setDiets, setHomeMarket } from '../src/data/db';
 import { dietList } from '../src/engine/diet';
@@ -35,6 +35,10 @@ export default function Settings() {
   const [hasKey, setHasKey] = useState(false);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  // AI settings only take effect when saved: ask before leaving with unsaved changes (Android back included).
+  const [dirty, setDirty] = useState(false);
+  const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); setDirty(true); };
+  const navigation = useNavigation();
   const [updateStatus, setUpdateStatus] = useState('');
   const [diets, setDietsState] = useState<string[]>(() => getDiets(db));
   const toggleDiet = (id: string) => {
@@ -81,8 +85,17 @@ export default function Settings() {
     if (apiKey) setHasKey(true);
     setApiKey('');
     setStatus('Saved.');
+    setDirty(false);
     if (enabled) resolveInBackground(db);
   };
+
+  usePreventRemove(dirty, ({ data }) => {
+    Alert.alert('Save the AI settings?', "You changed them but didn't save.", [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+      { text: 'Save', onPress: () => { save().then(() => navigation.dispatch(data.action)).catch(() => {}); } },
+    ]);
+  });
 
   const test = async () => {
     // Saves first, so the test uses exactly what will be used for real lookups.
@@ -91,6 +104,7 @@ export default function Settings() {
     try {
       await saveLlmSettings(db, { enabled, provider, model, baseUrl, apiKey: apiKey || undefined });
       if (apiKey) { setHasKey(true); setApiKey(''); }
+      setDirty(false);
       const cfg = await activeLlmConfig(db);
       if (!cfg) throw new Error(enabled ? 'Add a model name and API key first.' : 'Turn the AI on first.');
       const ans = await askProvider(cfg, {
@@ -144,25 +158,25 @@ export default function Settings() {
               <Text style={type.h}>Use an AI</Text>
               <Text style={type.small}>{`Fills gaps with cited sources and writes ingredient profiles. It never sets scores. Answers are kept for ${AI_REFRESH_DAYS} days. Your provider charges per lookup.`}</Text>
             </View>
-            <Switch value={enabled} onValueChange={setEnabled} />
+            <Switch value={enabled} onValueChange={edit(setEnabled)} />
           </View>
           <Text style={styles.fieldLabel}>Provider</Text>
           <View style={styles.pills}>
             {(Object.keys(PROVIDERS) as ProviderId[]).map((id) => (
-              <Pill key={id} label={PROVIDERS[id].label} selected={provider === id} onPress={() => load(id)} />
+              <Pill key={id} label={PROVIDERS[id].label} selected={provider === id} onPress={() => { load(id); setDirty(true); }} />
             ))}
           </View>
           {!p.searches && <Text style={[type.small, { color: colors.warn }]}>{"This kind of service usually can't search the web, so the app gives it reference pages it looked up itself, and it may only cite those."}</Text>}
           <Text style={styles.fieldLabel}>Model</Text>
-          <Input style={styles.input} value={model} onChangeText={setModel} placeholder={p.modelHint} autoCapitalize="none" autoCorrect={false} />
+          <Input style={styles.input} value={model} onChangeText={edit(setModel)} placeholder={p.modelHint} autoCapitalize="none" autoCorrect={false} />
           {provider === 'openai-compatible' && (
             <>
               <Text style={styles.fieldLabel}>Base URL</Text>
-              <Input style={styles.input} value={baseUrl} onChangeText={setBaseUrl} placeholder="e.g. https://openrouter.ai/api/v1" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+              <Input style={styles.input} value={baseUrl} onChangeText={edit(setBaseUrl)} placeholder="e.g. https://openrouter.ai/api/v1" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
             </>
           )}
           <Text style={styles.fieldLabel}>API key{needsKey ? '' : ' (if your service needs one)'}</Text>
-          <Input style={styles.input} value={apiKey} onChangeText={setApiKey} placeholder={hasKey ? 'Saved. Type to replace it.' : 'Paste your key'} autoCapitalize="none" autoCorrect={false} secureTextEntry />
+          <Input style={styles.input} value={apiKey} onChangeText={edit(setApiKey)} placeholder={hasKey ? 'Saved. Type to replace it.' : 'Paste your key'} autoCapitalize="none" autoCorrect={false} secureTextEntry />
           <Text style={type.small}>{"Kept in your phone's secure storage and sent only to the provider you chose."}</Text>
           <View style={styles.buttons}>
             <View style={{ flex: 1 }}><Button label="Save" icon="save-outline" onPress={save} /></View>

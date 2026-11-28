@@ -1,6 +1,5 @@
 // Nutrition panel: OCR read (or typed) into a fixed per-100 g form for you to check before it's used.
 // Typed values can be per serving, in Calories and with sodium in mg (Canadian labels); they are converted here.
-import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -8,6 +7,7 @@ import type { FoodCategory } from '../src/engine/nutrition';
 import { parseNutritionPanel, toPer100, type PanelField } from '../src/scan/nutritionPanel';
 import { getDraft, updateDraft } from '../src/state/draft';
 import { Button } from '../src/ui/Button';
+import { goToResult, retake, useConfirmDiscard, usePreviousRoute } from '../src/ui/nav';
 import { Card, Input, Notice, Pill, Screen, SectionTitle, Segmented } from '../src/ui/kit';
 import { colors, space, type } from '../src/ui/theme';
 
@@ -27,7 +27,7 @@ const REQUIRED: PanelField[] = ['energy_kj', 'sugars', 'saturated_fat', 'salt'];
 const round = (n: number) => String(Math.round(n * 10) / 10);
 
 export default function Nutrition() {
-  const { from } = useLocalSearchParams<{ from?: string }>();
+  const previous = usePreviousRoute();
   const draft = getDraft();
   const read = useMemo(() => (draft.nutritionOcr ? parseNutritionPanel(draft.nutritionOcr) : null), [draft.nutritionOcr]);
   const initial = draft.nutriments ?? undefined;
@@ -49,6 +49,8 @@ export default function Nutrition() {
   const [fvl, setFvl] = useState(String(draft.nutriments?.fvl_percent ?? 0));
   const [sweeteners, setSweeteners] = useState(!!draft.nutriments?.sweeteners);
 
+  const [touched, setTouched] = useState(false);
+  const leave = useConfirmDiscard(touched, 'What you typed');
   const num = (s: string) => Number(s.replace(',', '.'));
   const servingG = num(serving);
   const basisOk = basis === '100' || (serving !== '' && servingG > 0);
@@ -72,8 +74,8 @@ export default function Nutrition() {
       },
       nutritionOcr: undefined,
     });
-    if (from === 'result') router.back();
-    else router.replace('/result');
+    leave();
+    goToResult();
   };
 
   const unitFor = (f: PanelField) => (f === 'energy_kj' ? energyUnit : f === 'salt' ? (saltUnit === 'sodium' ? 'mg' : 'g') : 'g');
@@ -97,7 +99,7 @@ export default function Nutrition() {
         {basis === 'serving' && (
           <View style={styles.row}>
             <Text style={[type.body, styles.field, !basisOk && styles.missing]}>Serving size *</Text>
-            <Input style={styles.input} keyboardType="decimal-pad" value={serving} onChangeText={setServing} placeholder="e.g. 30" textAlign="right" />
+            <Input style={styles.input} keyboardType="decimal-pad" value={serving} onChangeText={(t) => { setTouched(true); setServing(t); }} placeholder="e.g. 30" textAlign="right" />
             <Text style={styles.unit}>g / ml</Text>
           </View>
         )}
@@ -110,13 +112,13 @@ export default function Nutrition() {
         {FIELDS.map(([f, label]) => (
           <View key={f} style={styles.row}>
             <Text style={[type.body, styles.field, REQUIRED.includes(f) && values[f] === '' && styles.missing]}>{labelFor(f, label)}{REQUIRED.includes(f) ? ' *' : ''}</Text>
-            <Input style={styles.input} keyboardType="decimal-pad" value={values[f]} onChangeText={(t) => setValues((v) => ({ ...v, [f]: t }))} placeholder="—" textAlign="right" />
+            <Input style={styles.input} keyboardType="decimal-pad" value={values[f]} onChangeText={(t) => { setTouched(true); setValues((v) => ({ ...v, [f]: t })); }} placeholder="—" textAlign="right" />
             <Text style={styles.unit}>{unitFor(f)}</Text>
           </View>
         ))}
         <View style={styles.row}>
           <Text style={[type.body, styles.field]}>Fruit, veg & legumes</Text>
-          <Input style={styles.input} keyboardType="decimal-pad" value={fvl} onChangeText={setFvl} textAlign="right" />
+          <Input style={styles.input} keyboardType="decimal-pad" value={fvl} onChangeText={(t) => { setTouched(true); setFvl(t); }} textAlign="right" />
           <Text style={styles.unit}>%</Text>
         </View>
         {preview && <Text style={type.small}>{preview}</Text>}
@@ -136,7 +138,7 @@ export default function Nutrition() {
       )}
 
       <Button label={complete ? 'Use these values' : !basisOk ? 'Enter the serving size' : `Fill in ${missing.map((f) => labelFor(f, FIELDS.find(([x]) => x === f)![1]).toLowerCase()).join(', ')}`} onPress={save} disabled={!complete} icon={complete ? 'checkmark' : undefined} />
-      <Button label="Photograph the table instead" icon="camera-outline" kind="secondary" onPress={() => router.replace({ pathname: '/', params: { mode: 'nutrition' } })} />
+      <Button label={previous === 'camera' ? 'Retake photo' : 'Photograph the table instead'} icon="camera-outline" kind="secondary" onPress={() => { leave(); retake('nutrition', previous); }} />
     </Screen>
   );
 }
