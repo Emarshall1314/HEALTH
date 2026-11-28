@@ -1,5 +1,5 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "All scoring numbers live here. Changing this file and bumping version re-scores everything.",
   "bands": [
     {
@@ -234,7 +234,13 @@
   "product": {
     "position_weight": "inverse_sqrt",
     "incomplete_below_matched_share": 0.8,
-    "top_concerns": 3
+    "top_concerns": 3,
+    "stack_step": 5,
+    "stack_floor": 5,
+    "_stack_note": "Foods: several product-level problems together lower the lowest ceiling by stack_step each beyond the first (not below stack_floor). Personal care has its own count-based ceilings.",
+    "stack_applies_to": [
+      "ingested"
+    ]
   },
   "matching": {
     "fuzzy_threshold": 0.85,
@@ -1004,6 +1010,10 @@
       "trans_fat": {
         "cap": 39,
         "label": "contains partially hydrogenated oil (trans fat)"
+      },
+      "artificial_colours": {
+        "cap": 49,
+        "label": "synthetic food dyes ({names}): the EU requires a warning that they may affect activity and attention in children"
       }
     },
     "kitchen": {
@@ -1014,6 +1024,14 @@
       "points_per_unfamiliar": 3,
       "max_points": 30,
       "caps": [
+        {
+          "min_count": 15,
+          "cap": 29
+        },
+        {
+          "min_count": 12,
+          "cap": 39
+        },
         {
           "min_count": 9,
           "cap": 49

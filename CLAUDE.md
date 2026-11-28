@@ -51,7 +51,9 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   the Nutri-Score nutrition score is still separate and never merged.
 - Owner's rule of thumb: food made of things you'd cook with must score well above food made of ingredients people
   have never heard of, even harmless ones. kitchenClass() in src/engine/traits.ts (kitchen / unfamiliar / added nutrient);
-  rubric.json food_quality.kitchen sets the per-ingredient penalty, per-product points and ceilings.
+  rubric.json food_quality.kitchen sets the per-ingredient penalty, per-product points and ceilings (12+ -> 39, 15+ -> 29).
+  Foods: several product-level problems stack (rubric product.stack_step: the lowest ceiling drops 5 per extra problem),
+  and synthetic dyes cap at 49.
 - UI building blocks live in src/ui/kit.tsx (Screen, Card, Input, Pill, Segmented, ScoreRing, GradeBadge, Empty, Notice, Sheet)
   and src/ui/theme.ts; use them rather than one-off styles. Import Ionicons from '@expo/vector-icons/Ionicons' only
   (the package index pulls in every icon font).

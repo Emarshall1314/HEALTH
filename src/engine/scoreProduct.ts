@@ -138,6 +138,13 @@ export function scoreProduct(
   const sortedCaps = [...caps].sort((a, b) => a.value - b.value);
   const issues = sortedCaps.map(describe);
   let cap: ProductScore['cap'];
+  // Several problems together lower the ceiling further: a food that's bad in five ways isn't the same as one bad in one.
+  const step = rubric.product.stack_step ?? 0;
+  if (step && caps.length > 1 && (rubric.product.stack_applies_to ?? []).includes(ctx.useType)) {
+    const lowest = sortedCaps[0];
+    const stackedValue = Math.max(rubric.product.stack_floor ?? 0, lowest.value - step * (caps.length - 1));
+    caps.push({ value: stackedValue, ingredient: PRODUCT, severity: lowest.severity, reasons: [`${caps.length} problems together`], stacked: caps.length });
+  }
   if (score !== null) {
     const binding = caps.filter((c) => score! > c.value).sort((a, b) => a.value - b.value);
     if (binding.length) {
@@ -170,6 +177,7 @@ export function scoreProduct(
 
   let headline: string;
   if (rounded === null) headline = 'No ingredients recognised';
+  else if (cap?.stacked) headline = `${cap.stacked} problems together: ${issues.join('; ')}.`;
   else if (cap) headline = `${cap.ingredient === PRODUCT ? 'Capped' : `Capped by ${cap.ingredient}`}: ${cap.reasons.join(', ')}.${cap.also?.length ? ` Also: ${cap.also.join('; ')}.` : ''}`;
   else if (issues.length) headline = `Why it's low: ${issues.join('; ')}.`;
   else if (topConcerns.length) headline = `Main concern: ${topConcerns[0].ingredient} (${topConcerns[0].concern.label}).`;
@@ -263,6 +271,8 @@ function foodCaps(leaves: ProductItemResult[], rubric: Rubric): NonNullable<Prod
   const unfamiliar = kitchenSummary(leaves).unfamiliar;
   const kc = k.caps.find((c) => unfamiliar.length >= c.min_count);
   if (kc) out.push({ value: kc.cap, ingredient: PRODUCT, severity: 'moderate', reasons: [k.cap_label.replace('{n}', String(unfamiliar.length))] });
+  const dyes = dedupe(leaves.filter((l) => traitsOfLeaf(l).has('artificial-colour')).map(named));
+  if (dyes.length && r.artificial_colours) out.push({ value: r.artificial_colours.cap, ingredient: PRODUCT, severity: 'low', reasons: [r.artificial_colours.label.replace('{names}', dyes.join(', '))] });
   const trans = leaves.find((l) => traitsOfLeaf(l).has('trans-fat'));
   if (trans) out.push({ value: r.trans_fat.cap, ingredient: named(trans), severity: 'critical', reasons: [r.trans_fat.label] });
   return out;

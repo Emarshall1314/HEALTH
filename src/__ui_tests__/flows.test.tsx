@@ -73,7 +73,7 @@ describe('scoring', () => {
   it('a junk-food list scores low and explains why', async () => {
     const r = await start();
     await typeAndScore(r, 'Sugar, enriched wheat flour, palm oil, high fructose corn syrup, partially hydrogenated soybean oil, Red 40, Yellow 5, TBHQ', 'Food');
-    expect(await screen.findByText(/Why it's low|Capped by/)).toBeTruthy();
+    expect(await screen.findByText(/Why it's low|Capped by|problems together/)).toBeTruthy();
     const ring = await screen.findByLabelText(/^Ingredient score \d+/);
     expect(Number(/(\d+)/.exec(ring.props.accessibilityLabel)![1])).toBeLessThan(50);
   });

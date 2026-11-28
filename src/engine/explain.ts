@@ -58,7 +58,13 @@ export function explainProduct(s: ProductScore, rubric: Rubric = defaultRubric):
     value: String(Math.round(s.weightedAverage)),
     detail: 'Labels list ingredients from most to least, so earlier ones count more: ingredient number i has weight 1/√i. Ingredients inside brackets share their parent\'s weight.',
   });
-  if (s.cap) {
+  if (s.cap?.stacked) {
+    lines.push({
+      label: 'Ceiling',
+      value: `capped at ${s.cap.value}`,
+      detail: `${s.cap.stacked} problems together: ${s.cap.also?.join('; ')}. Each problem sets a ceiling; with several, the lowest drops by ${rubric.product.stack_step ?? 0} for each one beyond the first, so a food that's bad in many ways can't score like one that's bad in one.`,
+    });
+  } else if (s.cap) {
     lines.push({
       label: 'Ceiling',
       value: `capped at ${s.cap.value}`,

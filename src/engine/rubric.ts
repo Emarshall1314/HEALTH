@@ -44,6 +44,7 @@ export interface Rubric {
       sugar_first: { cap: number; label: string };
       many_sugars: { min_count: number; cap: number; label: string };
       trans_fat: { cap: number; label: string };
+      artificial_colours?: { cap: number; label: string };
     };
   };
   cosmetic_quality: {
@@ -60,7 +61,7 @@ export interface Rubric {
   severity_order: Severity[];
   severity_caps: Partial<Record<Severity, number>>;
   rinse_off: { topical_penalty_multiplier: number; severity_steps_down: number };
-  product: { position_weight: 'inverse_sqrt'; incomplete_below_matched_share: number; top_concerns: number };
+  product: { position_weight: 'inverse_sqrt'; incomplete_below_matched_share: number; top_concerns: number; stack_step?: number; stack_floor?: number; stack_applies_to?: string[] };
   matching: {
     fuzzy_threshold: number; fuzzy_candidate_floor: number;
     spell_min_word_length: number; spell_long_word_length: number; spell_max_edits_short: number; spell_max_edits_long: number;

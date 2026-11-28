@@ -197,3 +197,21 @@ describe('words cut off at the edge of the photo', () => {
     expect(s.items[0].score).toBeUndefined(); // a suggestion, never a silent match
   });
 });
+
+describe('several problems stack (foods)', () => {
+  const db = seedCopy();
+  beforeAll(async () => { await migrate(db); });
+  const score = (t: string) => analyse({ ingredientsText: t, useType: 'ingested', homeMarket: 'CA', today: '2026-11-28' }, ingredientStore(db)).ingredients;
+  const TWINKIE = 'Sugar, enriched wheat flour (wheat flour, niacin, reduced iron, thiamine mononitrate, riboflavin, folic acid), water, glucose-fructose, vegetable oil shortening (soybean, canola and/or palm oil), dextrose, whole eggs, modified corn starch, corn syrup, tetrasodium diphosphate, baking soda, monocalcium phosphate, whey, soy protein isolate, sodium caseinate, salt, mono- and diglycerides of fatty acids, polyoxyethylene sorbitan monostearate, corn dextrose, lecithin, hydroxylated, soy flour, corn starch, cellulose gum, sodium stearoyl-2-lactylate, artificial flavouring, sorbic acid, tartrazine, allura red';
+
+  it('a Twinkie-style cake (sugar first, many sugars, 15+ industrial ingredients, dyes) is firmly Avoid', () => {
+    const s = score(TWINKIE);
+    expect(s.score).toBeLessThanOrEqual(29);
+    expect(s.cap?.stacked).toBeGreaterThanOrEqual(3);
+    expect(s.headline).toMatch(/problems together/);
+    expect(s.headline).toMatch(/synthetic food dyes/);
+  });
+  it.each([['Rolled oats', 'great'], ['Tomatoes, olive oil, onions, garlic, basil, salt, black pepper', 'great'], ['Whole wheat flour, water, yeast, salt', 'great'], ['Rolled oats, honey, almonds, sunflower oil, brown sugar, salt', 'great']])('%s stays %s', (t, band) => {
+    expect(score(t).band).toBe(band);
+  });
+});
