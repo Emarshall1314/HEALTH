@@ -1,11 +1,11 @@
 // Resolve parsed items to ingredients: exact synonym -> E/CI number -> CAS -> fuzzy.
 import { FORM_WORDS, headNouns, isFinishedProduct, ocrFixes, stripFormWords, WordIndex, type SpellOptions } from './correct';
-
-/** Every form word, for building the suggestion when a finished product kept its product-changing words. */
-const FORM_ONLY_RE = new RegExp(`\\b(${[...FORM_WORDS].sort((a, b) => b.length - a.length).map((w) => w.replace(/[-]/g, '[- ]?')).join('|')})\\b`, 'g');
 import { extractCas, extractCI, extractENumber, normalizeName } from './normalize';
 import { defaultRubric, type Rubric } from './rubric';
 import type { Ingredient, IngredientStore, MatchResult, ParsedItem } from './types';
+
+/** Every form word, for building the suggestion when a finished product kept its product-changing words. */
+const FORM_ONLY_RE = new RegExp(`\\b(${[...FORM_WORDS].sort((a, b) => b.length - a.length).map((w) => w.replace(/[-]/g, '[- ]?')).join('|')})\\b`, 'g');
 
 /** pg_trgm-style trigrams: each word padded with two spaces in front and one behind. */
 export function trigrams(s: string): Set<string> {
