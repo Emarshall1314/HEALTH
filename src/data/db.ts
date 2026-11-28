@@ -54,12 +54,14 @@ export interface CachedProduct {
   foodCategory: FoodCategory | null;
   novaGroup?: number;
   nutriscoreGrade?: string;
+  /** The page an ingredient list was found on, when it came from the web. */
+  sourceUrl?: string;
 }
 
 type ProductRow = {
   barcode: string; name: string | null; brand: string | null; product_type: ProductType; use_type: UseType;
   ingredients_raw: string | null; source: string; fetched_at: string; nutriments: string | null;
-  food_category: FoodCategory | null; nova_group: number | null; nutriscore_grade: string | null;
+  food_category: FoodCategory | null; nova_group: number | null; nutriscore_grade: string | null; source_url: string | null;
 };
 
 export function getProduct(db: SQLiteDatabase, barcode: string): (CachedProduct & { stale: boolean }) | null {
@@ -71,20 +73,20 @@ export function getProduct(db: SQLiteDatabase, barcode: string): (CachedProduct 
     productType: r.product_type, useType: r.use_type, ingredientsRaw: r.ingredients_raw, source: r.source,
     fetchedAt: r.fetched_at, nutriments: r.nutriments ? (JSON.parse(r.nutriments) as Nutriments) : null,
     foodCategory: r.food_category, ...(r.nova_group !== null && { novaGroup: r.nova_group }),
-    ...(r.nutriscore_grade && { nutriscoreGrade: r.nutriscore_grade }), stale: ageDays > PRODUCT_REFRESH_DAYS,
+    ...(r.nutriscore_grade && { nutriscoreGrade: r.nutriscore_grade }), ...(r.source_url && { sourceUrl: r.source_url }), stale: ageDays > PRODUCT_REFRESH_DAYS,
   };
 }
 
 /** Save or update a product. Label-photo text replaces database text: it's what's on the pack you hold. */
 export function saveProduct(db: SQLiteDatabase, p: CachedProduct) {
   db.runSync(
-    `INSERT INTO products (barcode, name, brand, product_type, use_type, ingredients_raw, source, fetched_at, nutriments, food_category, nova_group, nutriscore_grade)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+    `INSERT INTO products (barcode, name, brand, product_type, use_type, ingredients_raw, source, fetched_at, nutriments, food_category, nova_group, nutriscore_grade, source_url)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
      ON CONFLICT(barcode) DO UPDATE SET name=excluded.name, brand=excluded.brand, product_type=excluded.product_type, use_type=excluded.use_type,
        ingredients_raw=excluded.ingredients_raw, source=excluded.source, fetched_at=excluded.fetched_at, nutriments=excluded.nutriments,
-       food_category=excluded.food_category, nova_group=excluded.nova_group, nutriscore_grade=excluded.nutriscore_grade`,
+       food_category=excluded.food_category, nova_group=excluded.nova_group, nutriscore_grade=excluded.nutriscore_grade, source_url=excluded.source_url`,
     p.barcode, p.name, p.brand ?? null, p.productType, p.useType, p.ingredientsRaw, p.source, p.fetchedAt,
-    p.nutriments ? JSON.stringify(p.nutriments) : null, p.foodCategory, p.novaGroup ?? null, p.nutriscoreGrade ?? null,
+    p.nutriments ? JSON.stringify(p.nutriments) : null, p.foodCategory, p.novaGroup ?? null, p.nutriscoreGrade ?? null, p.sourceUrl ?? null,
   );
 }
 
@@ -110,6 +112,7 @@ export interface ScanSnapshot {
   ingredientsRaw: string;
   useType: UseType;
   source?: string;
+  sourceUrl?: string;
   nutriments?: Nutriments | null;
   foodCategory?: FoodCategory | null;
   novaGroup?: number;
@@ -117,10 +120,10 @@ export interface ScanSnapshot {
 
 export function recordScan(db: SQLiteDatabase, s: ScanSnapshot): number {
   const r = db.runSync(
-    `INSERT INTO scans (product_id, timestamp, method, photo_path, name, brand, ingredients_raw, use_type, source, nutriments, food_category, nova_group)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO scans (product_id, timestamp, method, photo_path, name, brand, ingredients_raw, use_type, source, nutriments, food_category, nova_group, source_url)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     s.barcode ?? null, new Date().toISOString(), s.method, s.photoPath ?? null, s.name ?? null, s.brand ?? null, s.ingredientsRaw,
-    s.useType, s.source ?? null, s.nutriments ? JSON.stringify(s.nutriments) : null, s.foodCategory ?? null, s.novaGroup ?? null,
+    s.useType, s.source ?? null, s.nutriments ? JSON.stringify(s.nutriments) : null, s.foodCategory ?? null, s.novaGroup ?? null, s.sourceUrl ?? null,
   );
   return r.lastInsertRowId;
 }
@@ -128,8 +131,8 @@ export function recordScan(db: SQLiteDatabase, s: ScanSnapshot): number {
 /** Update a scan in place (e.g. you added the nutrition panel after the first result). */
 export function updateScan(db: SQLiteDatabase, id: number, s: ScanSnapshot) {
   db.runSync(
-    `UPDATE scans SET name=?, brand=?, ingredients_raw=?, use_type=?, source=?, nutriments=?, food_category=?, nova_group=? WHERE id=?`,
-    s.name ?? null, s.brand ?? null, s.ingredientsRaw, s.useType, s.source ?? null,
+    `UPDATE scans SET name=?, brand=?, ingredients_raw=?, use_type=?, source=?, source_url=?, nutriments=?, food_category=?, nova_group=? WHERE id=?`,
+    s.name ?? null, s.brand ?? null, s.ingredientsRaw, s.useType, s.source ?? null, s.sourceUrl ?? null,
     s.nutriments ? JSON.stringify(s.nutriments) : null, s.foodCategory ?? null, s.novaGroup ?? null, id,
   );
 }
@@ -139,7 +142,7 @@ export interface ScanRow extends ScanSnapshot { id: number; timestamp: string }
 type ScanDbRow = {
   id: number; product_id: string | null; timestamp: string; method: ScanMethod; photo_path: string | null; name: string | null;
   brand: string | null; ingredients_raw: string | null; use_type: UseType | null; source: string | null; nutriments: string | null;
-  food_category: FoodCategory | null; nova_group: number | null;
+  food_category: FoodCategory | null; nova_group: number | null; source_url: string | null;
 };
 
 /** Newest first. Scans from before this was stored (no text) fall back to the cached product. */
@@ -152,7 +155,7 @@ export function listScans(db: SQLiteDatabase, limit = 500): ScanRow[] {
     .map((r) => ({
       id: r.id, timestamp: r.timestamp, method: r.method, ...(r.product_id && { barcode: r.product_id }),
       ...(r.photo_path && { photoPath: r.photo_path }), name: r.name ?? r.p_name ?? undefined, brand: r.brand ?? r.p_brand ?? undefined,
-      ingredientsRaw: (r.ingredients_raw ?? r.p_text)!, useType: r.use_type ?? r.p_use ?? 'leave-on', source: r.source ?? undefined,
+      ingredientsRaw: (r.ingredients_raw ?? r.p_text)!, useType: r.use_type ?? r.p_use ?? 'leave-on', source: r.source ?? undefined, ...(r.source_url && { sourceUrl: r.source_url }),
       nutriments: r.nutriments ? (JSON.parse(r.nutriments) as Nutriments) : null, foodCategory: r.food_category,
       ...(r.nova_group !== null && { novaGroup: r.nova_group }),
     }));
@@ -235,4 +238,24 @@ export function addLearnedSynonym(db: Pick<SQLiteDatabase, 'runSync'>, text: str
   if (n.length < 2) return;
   const r = db.runSync("INSERT OR IGNORE INTO synonyms (text_normalized, ingredient_id, type) VALUES (?, ?, 'learned')", n, ingredientId);
   if (r.changes) db.runSync('INSERT INTO synonyms_fts (text_normalized, ingredient_id) VALUES (?, ?)', n, ingredientId);
+}
+
+// ---------------- cached AI answers other than ingredient evidence ----------------
+
+/** Remembers AI answers (e.g. a product's ingredient list found online) in llm_cache until they expire. */
+export function answerCache(db: SQLiteDatabase, provider: string, model: string, now = () => new Date()) {
+  return {
+    get(key: string): unknown | undefined {
+      const r = db.getFirstSync<{ response: string }>('SELECT response FROM llm_cache WHERE key = ? AND expires_at > ?', key, now().toISOString());
+      return r ? JSON.parse(r.response) : undefined;
+    },
+    set(key: string, value: unknown, days: number) {
+      const t = now();
+      db.runSync(
+        `INSERT INTO llm_cache (key, provider, model, response, created_at, expires_at) VALUES (?,?,?,?,?,?)
+         ON CONFLICT(key) DO UPDATE SET provider=excluded.provider, model=excluded.model, response=excluded.response, created_at=excluded.created_at, expires_at=excluded.expires_at`,
+        key, provider, model, JSON.stringify(value), t.toISOString(), new Date(t.getTime() + days * 86400000).toISOString(),
+      );
+    },
+  };
 }

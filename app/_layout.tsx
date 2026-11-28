@@ -27,7 +27,7 @@ function BackgroundWork() {
   return null;
 }
 
-function HeaderIcon({ icon, label, to }: { icon: IconName; label: string; to: '/history' | '/settings' }) {
+function HeaderIcon({ icon, label, to }: { icon: IconName; label: string; to: '/history' | '/settings' | '/search' }) {
   return (
     <Pressable onPress={() => router.push(to)} accessibilityRole="button" accessibilityLabel={label} hitSlop={12} style={{ padding: 4 }}>
       <Ionicons name={icon} size={24} color={colors.text} />
@@ -54,6 +54,7 @@ export default function RootLayout() {
             title: 'Scan',
             headerRight: () => (
               <View style={{ flexDirection: 'row', gap: 18 }}>
+                <HeaderIcon icon="search-outline" label="Search by name" to="/search" />
                 <HeaderIcon icon="time-outline" label="History" to="/history" />
                 <HeaderIcon icon="settings-outline" label="Settings" to="/settings" />
               </View>
@@ -62,6 +63,7 @@ export default function RootLayout() {
         />
         <Stack.Screen name="camera" options={({ route }) => ({ title: (route.params as { mode?: string } | undefined)?.mode === 'nutrition' ? 'Nutrition table' : 'Ingredient label' })} />
         <Stack.Screen name="lookup" options={{ title: '' }} />
+        <Stack.Screen name="search" options={{ title: 'Search by name' }} />
         <Stack.Screen name="crop" options={{ title: 'Adjust the box' }} />
         <Stack.Screen name="review" options={{ title: 'Check the ingredients' }} />
         <Stack.Screen name="nutrition" options={{ title: 'Nutrition panel' }} />

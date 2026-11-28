@@ -170,4 +170,10 @@ export const MIGRATIONS: string[] = [
     expires_at TEXT NOT NULL
   );
   `,
+  `
+  -- Where an ingredient list came from when it wasn't on the product or in Open Food/Beauty Facts
+  -- (a page found online), so the result can say so and link to it.
+  ALTER TABLE products ADD COLUMN source_url TEXT;
+  ALTER TABLE scans ADD COLUMN source_url TEXT;
+  `,
 ];

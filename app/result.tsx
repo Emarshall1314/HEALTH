@@ -16,7 +16,7 @@ import { Card, GradeBadge, Ionicons, Notice, Screen, ScoreRing, SectionTitle, ty
 import { bandLabel, colors, displayName, radius, space, type, useShort } from '../src/ui/theme';
 import { useAnalysis } from '../src/ui/useAnalysis';
 
-const SOURCE_NAMES: Record<string, string> = { OFF: 'Open Food Facts', OBF: 'Open Beauty Facts', OPF: 'Open Products Facts', OPFF: 'Open Pet Food Facts' };
+const SOURCE_NAMES: Record<string, string> = { web: 'Found online', OFF: 'Open Food Facts', OBF: 'Open Beauty Facts', OPF: 'Open Products Facts', OPFF: 'Open Pet Food Facts' };
 
 const VERDICT: Record<DietFit['verdict'], { icon: IconName; color: string; bg: string }> = {
   fits: { icon: 'checkmark-circle', color: colors.band.great, bg: colors.okSoft },
@@ -39,14 +39,14 @@ export default function Result() {
     const d = getDraft();
     const snapshot: ScanSnapshot = {
       ...(d.barcode && { barcode: d.barcode }), method: d.method, ...(d.photoUri && { photoPath: d.photoUri }), name: d.name, brand: d.brand,
-      ingredientsRaw: d.text, useType, source: d.method === 'barcode' ? d.source : d.method, nutriments: d.nutriments ?? null,
+      ingredientsRaw: d.text, useType, source: d.source === 'web' || d.method === 'barcode' ? d.source : d.method, ...(d.source === 'web' && d.sourceUrl && { sourceUrl: d.sourceUrl }), nutriments: d.nutriments ?? null,
       foodCategory: d.foodCategory ?? null, ...(d.novaGroup !== undefined && { novaGroup: d.novaGroup }),
     };
     if (d.barcode) {
       saveProduct(db, {
         barcode: d.barcode, name: d.name ?? 'Unnamed product', ...(d.brand && { brand: d.brand }),
         productType: useType === 'ingested' ? 'food' : 'beauty', useType, ingredientsRaw: d.text,
-        source: d.method === 'barcode' ? (d.source ?? 'OFF') : d.method, fetchedAt: d.fetchedAt ?? new Date().toISOString(),
+        source: d.source === 'web' ? 'web' : d.method === 'barcode' ? (d.source ?? 'OFF') : d.method, ...(d.source === 'web' && d.sourceUrl && { sourceUrl: d.sourceUrl }), fetchedAt: d.fetchedAt ?? new Date().toISOString(),
         nutriments: d.nutriments ?? null, foodCategory: d.foodCategory ?? null, ...(d.novaGroup !== undefined && { novaGroup: d.novaGroup }),
       });
     }
@@ -62,7 +62,9 @@ export default function Result() {
   const s = a.ingredients;
   const isFood = useType === 'ingested';
   const leaves = s.items.filter((i) => !i.isParent);
-  const crowd = draft.method === 'barcode';
+  const web = draft.source === 'web';
+  const crowd = draft.method === 'barcode' || web;
+  const webHost = web && draft.sourceUrl ? draft.sourceUrl.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] : null;
   const notes = showAllNotes ? s.bannedElsewhere : s.bannedElsewhere.slice(0, 2);
   const sheetScore = leaves.find((l) => l.score?.ingredientId === sheet)?.score;
 
@@ -72,9 +74,16 @@ export default function Result() {
       <View style={{ gap: 2 }}>
         <Text style={type.title}>{draft.name ? displayName(draft.name) : useType === 'ingested' ? 'Food product' : 'Personal-care product'}</Text>
         <Text style={type.small}>
-          {[draft.brand, useShort[useType], crowd ? `${SOURCE_NAMES[draft.source ?? 'OFF'] ?? draft.source}${draft.fetchedAt ? `, fetched ${ago(draft.fetchedAt)}` : ''}` : draft.method === 'label photo' ? 'From your label photo' : 'Typed in'].filter(Boolean).join(' · ')}
+          {[draft.brand, useShort[useType], crowd ? `${web ? `List found online${webHost ? ` (${webHost})` : ''}` : SOURCE_NAMES[draft.source ?? 'OFF'] ?? draft.source}${draft.fetchedAt ? `, fetched ${ago(draft.fetchedAt)}` : ''}` : draft.method === 'label photo' ? 'From your label photo' : 'Typed in'].filter(Boolean).join(' · ')}
         </Text>
       </View>
+
+      {web && (
+        <Notice tone="warn" icon="globe-outline">
+          {`This ingredient list wasn't read from your product: it was found online${webHost ? ` at ${webHost}` : ''}. Formulas change and shades differ, so if you have the box or leaflet, photograph its list to be sure.`}
+        </Notice>
+      )}
+      {web && draft.sourceUrl && <SourceLink url={draft.sourceUrl} label="Where the list came from" />}
 
       {s.alerts.map((al) => <Notice key={al} tone="danger" icon="warning">{al}</Notice>)}
 
@@ -183,12 +192,12 @@ export default function Result() {
               {s.kitchen?.unfamiliar.includes(i.score?.name ?? i.name)
                 ? <Ionicons name="flask-outline" size={13} color={colors.warn} />
                 : <View style={[styles.dot, { backgroundColor: scoreColor(i.score?.score) }]} />}
-              <Text style={[styles.chipText, !i.score && { color: colors.muted }]}>{displayName(i.score ? i.score.name : i.name)}</Text>
+              <Text style={[styles.chipText, !i.score && { color: colors.muted }]}>{i.match.item.shade ? '± ' : ''}{displayName(i.score ? i.score.name : i.name)}</Text>
             </Pressable>
           ))}
         </View>
         <Text style={type.small}>
-          {lookingUp && s.unknowns.length > 0 ? `Looking up ${s.unknowns.length} unknown ingredient${s.unknowns.length === 1 ? '' : 's'} online…` : 'Tap an ingredient for what it is and where it comes from. Flask = not a kitchen ingredient. Grey = unknown (not "safe").'}
+          {lookingUp && s.unknowns.length > 0 ? `Looking up ${s.unknowns.length} unknown ingredient${s.unknowns.length === 1 ? '' : 's'} online…` : `Tap an ingredient for what it is and where it comes from. ${isFood ? 'Flask = not a kitchen ingredient. ' : ''}${leaves.some((l) => l.match.item.shade) ? '± = only in some shades. ' : ''}Grey = unknown (not "safe").`}
         </Text>
         {a.parsed.mayContain.length > 0 && <Text style={type.small}>May contain (not scored): {a.parsed.mayContain.join(', ')}</Text>}
       </View>

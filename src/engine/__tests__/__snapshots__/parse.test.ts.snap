@@ -1581,12 +1581,29 @@ exports[`label fixtures (snapshots) lipstick-may-contain 1`] = `
       "name": "tocopherol",
       "raw": "tocopherol",
     },
+    {
+      "children": [],
+      "minor": true,
+      "name": "ci 77891",
+      "raw": "ci 77891",
+      "shade": true,
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "ci 15850",
+      "raw": "ci 15850",
+      "shade": true,
+    },
+    {
+      "children": [],
+      "minor": true,
+      "name": "ci 77491",
+      "raw": "ci 77491",
+      "shade": true,
+    },
   ],
-  "mayContain": [
-    "ci 77891",
-    "ci 15850",
-    "ci 77491",
-  ],
+  "mayContain": [],
   "notes": [],
 }
 `;

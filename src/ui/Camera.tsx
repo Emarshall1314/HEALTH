@@ -14,9 +14,12 @@ import { colors, radius, space, type } from './theme';
 export type CameraMode = 'barcode' | 'label' | 'nutrition';
 type Mode = CameraMode;
 
+/** Fractions of the phone's maximum zoom. */
+const ZOOMS: [number, string][] = [[0, '1×'], [0.1, '+'], [0.25, '++']];
+
 const HINT: Record<Mode, string> = {
   barcode: 'Point at the barcode',
-  label: 'Photograph the ingredient list. Flat and well lit works best',
+  label: 'Photograph the ingredient list (on makeup it may be on the box or base). Flat and well lit works best',
   nutrition: 'Photograph the nutrition table',
 };
 
@@ -31,6 +34,8 @@ export function Camera({ initialMode = 'barcode', step = false }: { initialMode?
   const handled = useRef(false);
   const [busy, setBusy] = useState(false);
   const [torch, setTorch] = useState(false);
+  // Tiny print (lipstick bases, mascara tubes): zoom in instead of holding the phone too close to focus.
+  const [zoom, setZoom] = useState(0);
 
   const typeIt = () => { resetDraft({ method: 'typed' }); router.push('/review'); };
 
@@ -80,10 +85,18 @@ export function Camera({ initialMode = 'barcode', step = false }: { initialMode?
           style={StyleSheet.absoluteFill}
           facing="back"
           enableTorch={torch}
+          zoom={zoom}
           barcodeScannerSettings={{ barcodeTypes: [...RETAIL_TYPES] }}
           onBarcodeScanned={mode === 'barcode' ? onBarcode : undefined}
         />}
         {mode === 'barcode' && <View style={styles.barcodeFrame} pointerEvents="none" />}
+        <View style={styles.zoomRow}>
+          {ZOOMS.map(([z, label]) => (
+            <Pressable key={label} onPress={() => setZoom(z)} style={[styles.zoom, zoom === z && styles.zoomOn]} accessibilityRole="button" accessibilityState={{ selected: zoom === z }} accessibilityLabel={`Zoom ${label}`}>
+              <Text style={[styles.zoomText, zoom === z && { color: '#000' }]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
         <View style={styles.hint} pointerEvents="none">
           <Text style={styles.hintText}>{HINT[mode]}</Text>
         </View>
@@ -123,6 +136,10 @@ const styles = StyleSheet.create({
   permission: { alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.lg },
   cameraWrap: { flex: 1, marginHorizontal: space.md, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#000' },
   barcodeFrame: { position: 'absolute', left: '12%', right: '12%', top: '38%', height: '22%', borderWidth: 3, borderColor: 'rgba(255,255,255,0.9)', borderRadius: radius.md },
+  zoomRow: { position: 'absolute', bottom: space.md, alignSelf: 'center', flexDirection: 'row', gap: 6, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: radius.pill, padding: 4 },
+  zoom: { minWidth: 40, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  zoomOn: { backgroundColor: 'rgba(255,255,255,0.9)' },
+  zoomText: { color: '#fff', fontWeight: '700', fontSize: 13 },
   hint: { position: 'absolute', top: space.md, left: space.md, right: space.md, alignItems: 'center' },
   hintText: { backgroundColor: 'rgba(0,0,0,0.55)', color: '#fff', paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill, overflow: 'hidden', fontSize: 14 },
   panel: { padding: space.lg, gap: space.lg },

@@ -25,6 +25,35 @@ const TAIL_BOILERPLATE = [
 /** Parenthetical notes that describe the parent rather than list sub-ingredients. */
 const QUALIFIER = /^(i{1,3}$|iv$|vi?$|to |for |from |as |added |processed |colou?r$|preservative$|\+\/-)/;
 
+/**
+ * Makeup lists shade colorants after a "+/-" marker: "[+/- CI 77491, ...]", "+/-: ...",
+ * "May contain/Peut contenir (+/-): ...", "[+/- May contain: ...]". Unlike a food's "may contain nuts"
+ * (cross-contact), these are real ingredients of some shades, so they are kept and scored.
+ */
+const SHADE_MARKER = /(?:\b(?:may contain|peut contenir|kann enthalten|puede contener|puo contenere)\b\s*(?:\/\s*(?:may contain|peut contenir)\b\s*)?)?([[(])?\s*(?:\+\s*\/\s*-|\u00b1)\s*([\])])?/;
+const SHADE_TAIL = /^\s*(?:(?:may contain|peut contenir)\b(?:\s*\/\s*(?:may contain|peut contenir)\b)?)?\s*:?\s*/;
+
+export function extractShades(text: string): { text: string; shades: string } | null {
+  const m = SHADE_MARKER.exec(text);
+  if (!m) return null;
+  let body = m.index + m[0].length;
+  body += SHADE_TAIL.exec(text.slice(body))![0].length;
+  let end = text.length;
+  let removeTo = text.length;
+  if (m[1] && !m[2]) {
+    // "[+/- ...]": the list runs to the matching bracket.
+    let depth = 1;
+    for (let i = body; i < text.length; i++) {
+      if (text[i] === '[' || text[i] === '(') depth++;
+      if (text[i] === ']' || text[i] === ')') depth--;
+      if (depth === 0) { end = i; removeTo = i + 1; break; }
+    }
+  }
+  return { text: (text.slice(0, m.index) + ' ' + text.slice(removeTo)).trim(), shades: text.slice(body, end).replace(/[.\s]+$/, '') };
+}
+
+const FORMULA_CODE = /^\s*[a-z]\d{5,7}\b[\s,.:]*/;
+
 const PERCENT = /\(?\s*(\d+(?:[.,]\d+)?)\s*%\s*\)?/;
 
 /** Split on commas/semicolons at depth 0. Unbalanced parens are closed at the end. */
@@ -123,23 +152,44 @@ function parseItem(raw: string, minor: boolean): ParsedItem | null {
   return { raw: raw.trim(), name, ...(percent !== undefined && { percent }), ...(minor && { minor }), children };
 }
 
+/**
+ * Many cosmetics (and their database entries) list one ingredient per line with no commas.
+ * Then a line break is the separator; otherwise it is just where the text wrapped.
+ */
+export function linesToCommas(text: string): string {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const commas = (text.match(/[,;]/g) ?? []).length;
+  if (lines.length < 4 || commas > lines.length / 3) return text;
+  return lines.map((l, i) => (i < lines.length - 1 && !/-$/.test(l) ? l.replace(/[.,;]+$/, '') : l))
+    .reduce((acc, l, i, all) => (i === 0 ? l : /-$/.test(all[i - 1]) ? acc + l : /:$/.test(all[i - 1]) ? `${acc} ${l}` : `${acc}, ${l}`), '');
+}
+
+/** "May contain" followed by colorants is a makeup shade list, not a food's cross-contact warning. */
+const COLORANT = /^(?:ci \d{5}|e1[0-8]\d\b)|\b(?:iron oxides?|titanium dioxide|mica|ultramarines?|carmine|lake|chromium (?:oxide|hydroxide)|manganese violet|bismuth oxychloride|ferric (?:ferrocyanide|ammonium ferrocyanide)|zinc oxide|tin oxide)\b/;
+
 export function parse(labelText: string): ParseResult {
-  let text = normalize(labelText);
+  let text = normalize(linesToCommas(labelText));
+  const shade = extractShades(text);
+  if (shade) text = shade.text;
 
   const mayContain: string[] = [];
   const mc = /\b(?:may|can) contain(?: traces of)?:?\s*([^.]*)/.exec(text);
   if (mc) {
-    const list = mc[1].replace(/^\/[^:]*:\s*/, '').replace(/\(\+\/-\)\s*:?/g, '').replace(/^:\s*/, '');
+    const list = mc[1].replace(/^\/[^:,]*[:,]\s*/, '').replace(/\(\+\/-\)\s*:?/g, '').replace(/^:\s*/, '');
     for (const p of splitTopLevel(list.replace(/\s+(?:and|or)\s+/g, ', '))) {
       const n = cleanName(p);
       if (n) mayContain.push(n);
     }
   }
+  const colourList = mayContain.length > 0 && mayContain.filter((n) => COLORANT.test(n)).length / mayContain.length >= 0.6;
+  const shadeNames = colourList ? mayContain.splice(0) : [];
   for (const re of TAIL_BOILERPLATE) text = text.replace(re, ' ');
 
   // "Active ingredients: X. Inactive ingredients: Y" is one list
   text = text.replace(/\.?\s*\b(?:inactive|other) ingredients\s*:/g, ',');
   text = text.replace(LEADING_HEADERS, '').replace(/^(ingredients?|inci)\s*[,-]\s*/, '');
+  // Formula / batch codes printed with the list ("G684942 INGREDIENTS:", "INGREDIENTS G684942, ISODODECANE"): not ingredients.
+  text = text.replace(FORMULA_CODE, '').replace(/^(?:ingredients?|inci)\b[\s,:-]*/, '').replace(FORMULA_CODE, '');
   // A second header means a second language: keep the first section (the UI lets you pick another).
   const second = /\b(ingredients?|ingredientes|zutaten|ingredienti|inci)\s*:/.exec(text);
   if (second) text = text.slice(0, second.index);
@@ -174,6 +224,14 @@ export function parse(labelText: string): ParseResult {
     }
     const item = parseItem(part.replace(MINOR_TOKEN, ''), minor);
     if (item && item.name !== '.') items.push(item);
+  }
+  const shadeParts = [...(shade ? splitTopLevel(shade.shades.replace(/,\s*and\s+/g, ', ')) : []), ...shadeNames];
+  if (shadeParts.length) {
+    for (const part of shadeParts) {
+      const item = parseItem(part, true);
+      const mark = (x: ParsedItem): ParsedItem => ({ ...x, shade: true, children: x.children.map(mark) });
+      if (item) items.push(mark(item));
+    }
   }
   return { items, mayContain, notes };
 }

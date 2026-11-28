@@ -79,7 +79,7 @@ export default function History() {
 
   const open = (r: ScanRow) => {
     setDraft({
-      method: r.method, barcode: r.barcode, name: r.name, brand: r.brand, text: r.ingredientsRaw, useType: r.useType, source: r.source,
+      method: r.method, barcode: r.barcode, name: r.name, brand: r.brand, text: r.ingredientsRaw, useType: r.useType, source: r.source, sourceUrl: r.sourceUrl,
       nutriments: r.nutriments, foodCategory: r.foodCategory, novaGroup: r.novaGroup, photoUri: r.photoPath, scanId: r.id,
     });
     router.push('/result');

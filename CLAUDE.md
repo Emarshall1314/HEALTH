@@ -56,4 +56,10 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
 - Navigation (Android back): use src/ui/nav.ts. One result screen per scan: edits and extra photos return to it with
   goToResult() (dismissTo), never push another. Extra photos for a scan use the /camera step route; the root camera
   only runs while focused. Screens with typing use useConfirmDiscard.
+- Products with no ingredient list (lots of makeup): src/lookup/findList.ts looks for the same product under another
+  barcode in OBF/OFF, then (AI on, provider that searches) asks the AI for the published list with its source page;
+  the app fetches that page and checks the list is on it (or accepts known ingredient sites / the brand's site when the
+  page blocks apps). Saved as source 'web' + source_url and labelled "found online" on the result. Search by name: app/search.tsx.
+- Makeup "+/-" / "may contain" colorant lists are shade ingredients (ParsedItem.shade) and are scored; a food's
+  "may contain" stays cross-contact. One-ingredient-per-line lists are split on line breaks (parse.linesToCommas).
 - "Don't use" on an AI entry (setEntryUsed) sticks: it is never refreshed or re-created; "Use again" undoes it.

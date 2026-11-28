@@ -88,6 +88,8 @@ export interface ParsedItem {
   percent?: number;
   /** Listed after "contains 2% or less of". */
   minor?: boolean;
+  /** Makeup: listed after "+/-" / "may contain (+/-)": in some shades only. Scored like any ingredient. */
+  shade?: boolean;
   children: ParsedItem[];
 }
 

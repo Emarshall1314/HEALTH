@@ -104,7 +104,7 @@ export default function Crop() {
         updateDraft({ nutritionOcr: text });
         router.replace('/nutrition');
       } else {
-        updateDraft({ text, photoUri: uri, method: 'label photo' });
+        updateDraft({ text, photoUri: uri, method: 'label photo', source: undefined, sourceUrl: undefined });
         router.replace('/review');
       }
     } catch (e) {

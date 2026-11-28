@@ -13,6 +13,8 @@ export interface Draft {
   /** null = not chosen yet: the review screen asks once. */
   useType: UseType | null;
   source?: string;
+  /** source 'web': the page the ingredient list was found on (it wasn't on the product or in the open databases). */
+  sourceUrl?: string;
   nutriments?: Nutriments | null;
   foodCategory?: FoodCategory | null;
   novaGroup?: number;

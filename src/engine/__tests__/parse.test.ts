@@ -138,3 +138,45 @@ describe('label fixtures (snapshots)', () => {
     expect(parse(text)).toMatchSnapshot();
   });
 });
+
+describe('makeup shade colorants (+/-)', () => {
+  const shades = (t: string) => parse(t).items.filter((i) => i.shade).map((i) => i.name);
+  it.each([
+    ['Dimethicone, Mica. May contain/Peut contenir (+/-): CI 77891 (Titanium Dioxide), CI 77491, CI 77499.', ['ci 77891', 'ci 77491', 'ci 77499']],
+    ['Paraffin, Tocopherol [+/- CI 77499, CI 15850 (Red 7 Lake)]', ['ci 77499', 'ci 15850']],
+    ['Talc, Mica, Magnesium Stearate. +/-: CI 77891, CI 77007', ['ci 77891', 'ci 77007']],
+    ['Talc, Mica. [+/- May Contain: CI 77891, CI 77007]', ['ci 77891', 'ci 77007']],
+  ])('%s', (text, expected) => {
+    expect(shades(text)).toEqual(expected);
+    expect(parse(text).mayContain).toEqual([]);
+  });
+  it('the ingredient before the bracket stays clean', () => {
+    expect(names('Paraffin, Tocopherol [+/- CI 77499]')).toEqual(['paraffin', 'tocopherol', 'ci 77499']);
+  });
+  it('a sub-name in brackets is marked too', () => {
+    expect(parse('Wax [+/- CI 15850 (Red 7 Lake)]').items[1].children[0]).toMatchObject({ name: 'red 7 lake', shade: true });
+  });
+  it("a food's \"may contain\" is still cross-contact, not an ingredient", () => {
+    expect(parse('Sugar, milk. May contain nuts and wheat.').mayContain).toEqual(['nuts', 'wheat']);
+  });
+});
+
+describe('one ingredient per line (common on cosmetics)', () => {
+  it('line breaks separate ingredients when there are no commas', () => {
+    expect(names('INGREDIENTS:\nAQUA / WATER\nPROPYLENE GLYCOL\nALCOHOL DENAT.\nPARAFFIN\nGLYCERIN')).toEqual(['aqua / water', 'propylene glycol', 'alcohol denat', 'paraffin', 'glycerin']);
+  });
+  it('a comma list that wraps across lines is unchanged', () => {
+    expect(names('Ingredients: water, glycerin,\nsodium chloride, citric\nacid')).toEqual(['water', 'glycerin', 'sodium chloride', 'citric acid']);
+  });
+  it('"may contain" + colorants on its own line is a shade list', () => {
+    const r = parse('Talc\nMica\nDimethicone\nMagnesium Stearate\nMAY CONTAIN / PEUT CONTENIR\nCI 77499 / IRON OXIDES\nCI 77891 / TITANIUM DIOXIDE');
+    expect(r.items.filter((i) => i.shade).map((i) => i.name)).toEqual(['ci 77499 / iron oxides', 'ci 77891 / titanium dioxide']);
+    expect(r.mayContain).toEqual([]);
+  });
+});
+
+describe('formula codes printed with cosmetic lists', () => {
+  it.each(['G684912 INGREDIENTS: AQUA, GLYCERIN', 'INGREDIENTS G684942, AQUA, GLYCERIN', 'Ingredients: G853331 Aqua, Glycerin'])('%s', (t) => {
+    expect(names(t)).toEqual(['aqua', 'glycerin']);
+  });
+});
