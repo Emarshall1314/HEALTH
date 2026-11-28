@@ -26,7 +26,7 @@ export interface SeedDiff {
 }
 
 export const INGREDIENT_COLS = ['id', 'canonical_name', 'inci_name', 'e_number', 'cas_number', 'category', 'domains', 'score_ingested', 'score_topical',
-  'confidence', 'evidence_level', 'history_of_use', 'undisclosed_mixture', 'summary', 'status', 'origin', 'rubric_version', 'last_reviewed', 'source_url', 'assessed_at'];
+  'confidence', 'evidence_level', 'history_of_use', 'undisclosed_mixture', 'summary', 'status', 'origin', 'rubric_version', 'last_reviewed', 'source_url', 'assessed_at', 'wikidata', 'traits'];
 const FLAG_COLS = ['ingredient_id', 'authority', 'classification', 'route', 'detail', 'as_of', 'source_url'];
 const MARKET_COLS = ['ingredient_id', 'market', 'use', 'status', 'effective_date', 'reason', 'source_url', 'as_of'];
 const REF_COLS = ['key_type', 'key', 'kind', 'authority', 'classification', 'route', 'detail', 'market', 'use', 'status', 'effective_date', 'reason', 'source_url', 'as_of'];

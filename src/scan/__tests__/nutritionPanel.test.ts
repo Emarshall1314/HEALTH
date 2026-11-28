@@ -16,7 +16,7 @@ Protein / Protéines 9 g
 Cholesterol / Cholestérol 10 mg
 Sodium 120 mg 5 %`);
     expect(r.basis).toEqual({ amount: 250, unit: 'ml' });
-    expect(r.per100).toEqual({ energy_kj: 184.1, fat: 1, saturated_fat: 0.6, sugars: 4.8, fibre: 0, protein: 3.6, salt: 0.12 });
+    expect(r.per100).toEqual({ energy_kj: 184.1, fat: 1, saturated_fat: 0.6, carbs: 4.8, sugars: 4.8, fibre: 0, protein: 3.6, salt: 0.12 });
     expect(r.missing).toEqual([]);
     expect(r.notes).toContain('Salt worked out from sodium (salt = sodium x 2.5).');
   });
@@ -31,7 +31,7 @@ of which sugars 56,3 g
 Protein 6,3 g
 Salt 0,107 g`);
     expect(r.basis).toEqual({ amount: 100, unit: 'g' });
-    expect(r.per100).toEqual({ energy_kj: 2252, fat: 30.9, saturated_fat: 10.6, sugars: 56.3, protein: 6.3, salt: 0.11 });
+    expect(r.per100).toEqual({ energy_kj: 2252, fat: 30.9, saturated_fat: 10.6, carbs: 57.5, sugars: 56.3, protein: 6.3, salt: 0.11 });
     expect(r.missing).toEqual(['fibre']);
   });
 

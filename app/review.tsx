@@ -1,17 +1,19 @@
-// Review: the recognized (or typed) text in an editable field. Words that matched nothing are
-// underlined, near-misses offer a one-tap fix, and you choose the product type once.
+// Check the ingredient text before scoring. Recognised names are confirmed, auto-corrected ones show
+// what they were matched as, and near-misses offer a one-tap fix that the app remembers.
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { ingredientStore } from '../src/data/db';
+import { addLearnedSynonym, ingredientStore } from '../src/data/db';
 import { match } from '../src/engine/match';
 import { parse } from '../src/engine/parse';
 import type { MatchResult, UseType } from '../src/engine/types';
+import { bumpDataVersion, useDataVersion } from '../src/state/dataVersion';
 import { getDraft, updateDraft } from '../src/state/draft';
 import { Button } from '../src/ui/Button';
-import { colors, useLabel } from '../src/ui/theme';
+import { Card, Ionicons, Pill, Screen, SectionTitle, Segmented } from '../src/ui/kit';
+import { colors, displayName, radius, space, type } from '../src/ui/theme';
 
 const HEADER = /(ingredients?|ingr[eé]dients|ingredientes|ingredienti|zutaten|inci)\s*:/gi;
 
@@ -26,22 +28,32 @@ function leaves(ms: MatchResult[]): MatchResult[] {
   return ms.flatMap((m) => (m.children.length && (m.children.some((c) => c.ingredient) || !m.ingredient) ? leaves(m.children) : [m]));
 }
 
+/** The text you typed, a moment after you stop typing (so long lists stay responsive). */
+function useSettled<T>(value: T, ms = 350): T {
+  const [v, setV] = useState(value);
+  useEffect(() => { const t = setTimeout(() => setV(value), ms); return () => clearTimeout(t); }, [value, ms]);
+  return v;
+}
+
 export default function Review() {
   const db = useSQLiteContext();
-  const store = useMemo(() => ingredientStore(db), [db]);
+  const dataVersion = useDataVersion();
+  const store = useMemo(() => ingredientStore(db), [db, dataVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const draft = getDraft();
   const [text, setText] = useState(draft.text);
   const [useType, setUseType] = useState<UseType | null>(draft.useType);
+  const settled = useSettled(text);
 
-  const preview = useMemo(() => leaves(match(parse(text).items, store)), [text, store]);
-  const secs = useMemo(() => sections(text), [text]);
+  const preview = useMemo(() => leaves(match(parse(settled).items, store)), [settled, store]);
+  const secs = useMemo(() => sections(settled), [settled]);
   const unknown = preview.filter((m) => !m.ingredient).length;
 
   const fix = (m: MatchResult) => {
     if (!m.uncertain) return;
-    // Replace the misread word with the name it most likely is.
+    addLearnedSynonym(db, m.item.name, m.uncertain.candidate.id); // next time this spelling just matches
+    bumpDataVersion();
     const re = new RegExp(m.item.raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    setText((t) => t.replace(re, m.uncertain!.candidate.canonical_name));
+    setText((t) => t.replace(re, displayName(m.uncertain!.candidate.canonical_name)));
   };
 
   const go = () => {
@@ -51,81 +63,79 @@ export default function Review() {
   };
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      {draft.name && <Text style={styles.title}>{draft.name}</Text>}
-      <Text style={styles.label}>Ingredients {draft.method === 'label photo' ? '(read from your photo, fix anything wrong)' : ''}</Text>
-      <TextInput
-        style={styles.input} multiline value={text} onChangeText={setText} autoCorrect={false} autoCapitalize="none"
-        placeholder="Paste or type the ingredient list, e.g. Water, Glycerin, Fragrance…" placeholderTextColor={colors.muted}
-      />
+    <Screen>
+      {draft.name && <Text style={type.title}>{displayName(draft.name)}</Text>}
+
+      <View style={{ gap: space.sm }}>
+        <SectionTitle>{draft.method === 'label photo' ? 'Read from your photo' : 'Ingredients'}</SectionTitle>
+        <TextInput
+          style={styles.input} multiline value={text} onChangeText={setText} autoCorrect={false} autoCapitalize="none"
+          placeholder="Paste or type the ingredient list, e.g. Water, Glycerin, Fragrance…" placeholderTextColor={colors.faint}
+        />
+        {draft.method === 'label photo' && <Text style={type.small}>Fix anything the camera misread. Spelling slips are usually corrected for you.</Text>}
+      </View>
 
       {secs.length > 0 && (
-        <View style={styles.block}>
-          <Text style={styles.label}>This label has several languages. Use one:</Text>
+        <Card tone="primary">
+          <Text style={type.h}>This label has several languages</Text>
+          <Text style={type.small}>Tap the one to use.</Text>
           {secs.map((s, i) => (
             <Pressable key={i} style={styles.section} onPress={() => setText(s)}>
-              <Text numberOfLines={2} style={styles.sectionText}>{s}</Text>
+              <Text numberOfLines={2} style={type.body}>{s}</Text>
             </Pressable>
           ))}
-        </View>
+        </Card>
       )}
 
       {preview.length > 0 && (
-        <View style={styles.block}>
-          <Text style={styles.label}>
-            {preview.length - unknown} of {preview.length} recognised{unknown ? '. Underlined ones are not; check their spelling.' : ''}
-          </Text>
+        <View style={{ gap: space.sm }}>
+          <SectionTitle>{`${preview.length - unknown} of ${preview.length} recognised`}</SectionTitle>
           <View style={styles.chips}>
             {preview.map((m, i) => {
-              const kind = m.ingredient ? (m.method === 'variant' || m.method === 'fuzzy' ? 'approx' : 'ok') : m.uncertain ? 'maybe' : 'unknown';
+              const kind = m.ingredient ? (m.method === 'variant' || m.method === 'fuzzy' || m.method === 'corrected' ? 'approx' : 'ok') : m.uncertain ? 'maybe' : 'unknown';
               return (
                 <Pressable key={i} onPress={() => fix(m)} disabled={kind !== 'maybe'} style={[styles.chip, styles[kind]]}>
-                  <Text style={[styles.chipText, kind === 'unknown' && styles.unknownText]}>
+                  {kind === 'ok' && <Ionicons name="checkmark" size={14} color={colors.band.great} />}
+                  {kind === 'approx' && <Ionicons name="sparkles-outline" size={14} color={colors.primary} />}
+                  {kind === 'maybe' && <Ionicons name="help-circle" size={14} color={colors.warn} />}
+                  {kind === 'unknown' && <Ionicons name="close-circle" size={14} color={colors.danger} />}
+                  <Text style={styles.chipText}>
                     {m.item.name}
-                    {kind === 'approx' && m.matchedAs ? `  → ${m.matchedAs}` : ''}
-                    {kind === 'maybe' ? `  → ${m.uncertain!.candidate.canonical_name}? tap to fix` : ''}
+                    {kind === 'approx' && m.ingredient ? `  → ${displayName(m.ingredient.canonical_name)}` : ''}
+                    {kind === 'maybe' ? `  → ${displayName(m.uncertain!.candidate.canonical_name)}? Tap to fix` : ''}
                   </Text>
                 </Pressable>
               );
             })}
           </View>
+          {unknown > 0 && <Text style={type.small}>{"Red ones aren't in the database yet. Check the spelling; otherwise they're looked up online after scoring."}</Text>}
         </View>
       )}
 
-      <View style={styles.block}>
-        <Text style={styles.label}>What kind of product is it?</Text>
-        {(['ingested', 'leave-on', 'rinse-off'] as UseType[]).map((u) => (
-          <Pressable key={u} onPress={() => setUseType(u)} style={[styles.option, useType === u && styles.optionOn]} accessibilityRole="radio" accessibilityState={{ selected: useType === u }}>
-            <Text style={[styles.optionText, useType === u && styles.optionTextOn]}>{useLabel[u]}</Text>
-          </Pressable>
-        ))}
+      <View style={{ gap: space.sm }}>
+        <SectionTitle>What kind of product?</SectionTitle>
+        <Segmented
+          value={useType}
+          onChange={setUseType}
+          options={[{ value: 'ingested', label: 'Food', icon: 'nutrition-outline' }, { value: 'leave-on', label: 'Leave-on', icon: 'water-outline' }, { value: 'rinse-off', label: 'Rinse-off', icon: 'rainy-outline' }]}
+        />
+        <Text style={type.small}>Leave-on: creams, lotions, makeup. Rinse-off: shampoo, soap, toothpaste.</Text>
       </View>
 
-      <Button label={useType ? 'Score it' : 'Choose a product type first'} onPress={go} disabled={!useType || !text.trim()} />
-      {draft.method === 'label photo' && <Button label="Retake photo" kind="secondary" onPress={() => router.replace({ pathname: '/', params: { mode: 'label', keep: '1' } })} />}
-    </ScrollView>
+      <Button label={useType ? 'Score it' : 'Choose a product type first'} icon="arrow-forward" onPress={go} disabled={!useType || !text.trim()} />
+      {draft.method === 'label photo' && <Pill label="Retake photo" icon="camera" onPress={() => router.replace({ pathname: '/', params: { mode: 'label', keep: '1' } })} />}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, gap: 14, paddingBottom: 40 },
-  title: { fontSize: 20, fontWeight: '700', color: colors.text },
-  label: { color: colors.muted, fontSize: 14 },
-  input: { minHeight: 140, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 12, fontSize: 16, color: colors.text, textAlignVertical: 'top' },
-  block: { gap: 8 },
-  section: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 10 },
-  sectionText: { color: colors.text },
+  input: { minHeight: 150, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, padding: space.md, fontSize: 16, lineHeight: 22, color: colors.text, textAlignVertical: 'top' },
+  section: { backgroundColor: colors.surface, borderRadius: radius.sm, padding: space.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1 },
   chipText: { color: colors.text, fontSize: 14 },
-  ok: { borderColor: colors.line, backgroundColor: colors.card },
-  approx: { borderColor: colors.accent, borderStyle: 'dashed', backgroundColor: colors.card },
-  maybe: { borderColor: colors.band.caution, backgroundColor: '#FFF6E5' },
-  unknown: { borderColor: colors.danger, backgroundColor: '#FDECEA' },
-  unknownText: { textDecorationLine: 'underline', textDecorationColor: colors.danger },
-  option: { padding: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
-  optionOn: { borderColor: colors.accent, borderWidth: 2 },
-  optionText: { color: colors.text, fontSize: 16 },
-  optionTextOn: { fontWeight: '600' },
+  ok: { borderColor: colors.line, backgroundColor: colors.surface },
+  approx: { borderColor: '#C9DBE7', backgroundColor: colors.primarySoft },
+  maybe: { borderColor: '#F2D9AE', backgroundColor: colors.warnSoft },
+  unknown: { borderColor: '#F1C7C2', backgroundColor: colors.dangerSoft },
 });

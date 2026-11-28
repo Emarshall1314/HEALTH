@@ -1,20 +1,25 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { colors } from './theme';
+import type { IconName } from './kit';
+import { colors, radius } from './theme';
 
-export function Button({ label, onPress, kind = 'primary', disabled }: { label: string; onPress: () => void; kind?: 'primary' | 'secondary'; disabled?: boolean }) {
+export function Button({ label, onPress, kind = 'primary', disabled, icon }: { label: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'quiet'; disabled?: boolean; icon?: IconName }) {
+  const fg = kind === 'primary' ? '#fff' : colors.primary;
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button"
-      style={[styles.btn, kind === 'secondary' && styles.secondary, disabled && styles.disabled]}>
-      <Text style={[styles.text, kind === 'secondary' && styles.textSecondary]}>{label}</Text>
+      style={({ pressed }) => [styles.btn, styles[kind], disabled && styles.disabled, pressed && { opacity: 0.75 }]}>
+      {icon && <Ionicons name={icon} size={18} color={fg} />}
+      <Text style={[styles.text, { color: fg }]}>{label}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  btn: { backgroundColor: colors.accent, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 10, alignItems: 'center' },
-  secondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.line },
-  disabled: { opacity: 0.5 },
-  text: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  textSecondary: { color: colors.text },
+  btn: { flexDirection: 'row', gap: 8, paddingVertical: 14, paddingHorizontal: 16, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  primary: { backgroundColor: colors.primary },
+  secondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  quiet: { backgroundColor: 'transparent', paddingVertical: 10 },
+  disabled: { opacity: 0.45 },
+  text: { fontSize: 16, fontWeight: '600' },
 });

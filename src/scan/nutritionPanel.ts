@@ -3,7 +3,7 @@
 // and EU panels (per 100 g, kJ + kcal, salt in g). Everything it returns is shown in an
 // editable form before use, so it reports what it could not find rather than guessing.
 
-export type PanelField = 'energy_kj' | 'fat' | 'saturated_fat' | 'sugars' | 'fibre' | 'protein' | 'salt';
+export type PanelField = 'energy_kj' | 'fat' | 'saturated_fat' | 'carbs' | 'sugars' | 'fibre' | 'protein' | 'salt';
 
 export interface PanelResult {
   /** Basis the label states, e.g. 250 ml for "Per 1 cup (250 mL)". */
@@ -14,7 +14,7 @@ export interface PanelResult {
   notes: string[];
 }
 
-const FIELDS: PanelField[] = ['energy_kj', 'fat', 'saturated_fat', 'sugars', 'fibre', 'protein', 'salt'];
+const FIELDS: PanelField[] = ['energy_kj', 'fat', 'saturated_fat', 'carbs', 'sugars', 'fibre', 'protein', 'salt'];
 
 function clean(text: string): string {
   return text
@@ -68,6 +68,8 @@ export function parseNutritionPanel(ocrText: string): PanelResult {
     // Skip "added sugars" lines (US panels list them under total sugars).
     const sug = /added|ajoutes|includes/.test(line) ? null : valueAfter(line, /\b(sugars?|sucres?|zucker|zuccheri)\b/);
     if (sug) take('sugars', sug.value);
+    const carb = /of which|dont|davon|di cui/.test(line) ? null : valueAfter(line, /\b(total carbohydrates?|carbohydrates?|glucides|kohlenhydrate|carboidrati|hidratos de carbono)\b/);
+    if (carb) take('carbs', carb.value);
     const fib = valueAfter(line, /\b(fibre|fiber|fibres|ballaststoffe|fibra)\b/);
     if (fib) take('fibre', fib.value);
     const pro = valueAfter(line, /\b(protein|proteins|proteines|eiweiss|proteine)\b/);

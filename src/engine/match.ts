@@ -1,7 +1,8 @@
 // Resolve parsed items to ingredients: exact synonym -> E/CI number -> CAS -> fuzzy.
+import { headNouns, ocrFixes, stripFormWords, WordIndex, type SpellOptions } from './correct';
 import { extractCas, extractCI, extractENumber, normalizeName } from './normalize';
 import { defaultRubric, type Rubric } from './rubric';
-import type { IngredientStore, MatchResult, ParsedItem } from './types';
+import type { Ingredient, IngredientStore, MatchResult, ParsedItem } from './types';
 
 /** pg_trgm-style trigrams: each word padded with two spaces in front and one behind. */
 export function trigrams(s: string): Set<string> {
@@ -23,8 +24,6 @@ export function trigramSimilarity(a: string, b: string): number {
   return shared / (ta.size + tb.size - shared);
 }
 
-// Preparation words that don't change what the substance is.
-const PREP = /\b(roasted|toasted|cooked|dried|dehydrated|pasteuri[sz]ed|cultured|fresh|raw|pure|squeezed|distilled|ground|chopped|sliced|diced|minced|crushed|whole|unbleached|bleached|enriched|refined|unrefined|cold[- ]pressed|virgin|extra virgin|natural)\b/g;
 
 function singular(word: string): string {
   if (word.length <= 3 || /(ss|us|is|ous)$/.test(word)) return word;
@@ -46,7 +45,7 @@ export function variants(key: string): string[] {
     push(p);
     const sing = p.split(' ').map(singular).join(' ');
     push(sing);
-    const bare = p.replace(PREP, ' ');
+    const bare = stripFormWords(p);
     push(bare);
     push(bare.split(' ').map(singular).join(' '));
   }
@@ -57,6 +56,13 @@ export function variants(key: string): string[] {
 function sameNumbers(a: string, b: string): boolean {
   const nums = (s: string) => (s.match(/\d+/g) ?? []).sort().join(',');
   return nums(a) === nums(b);
+}
+
+const indexes = new WeakMap<IngredientStore, WordIndex>();
+function wordIndex(store: IngredientStore): WordIndex {
+  let idx = indexes.get(store);
+  if (!idx) { idx = new WordIndex(store.vocabulary()); indexes.set(store, idx); }
+  return idx;
 }
 
 export function matchOne(item: ParsedItem, store: IngredientStore, rubric: Rubric = defaultRubric): MatchResult {
@@ -88,6 +94,29 @@ export function matchOne(item: ParsedItem, store: IngredientStore, rubric: Rubri
     if (hit) return { ...base, ingredient: hit, method: 'variant', matchedAs: v };
   }
 
+  // OCR slips, then spelling, each followed by the same variant rules.
+  const spell: SpellOptions = {
+    minWordLength: rubric.matching.spell_min_word_length, longWordLength: rubric.matching.spell_long_word_length,
+    maxEditsShort: rubric.matching.spell_max_edits_short, maxEditsLong: rubric.matching.spell_max_edits_long,
+  };
+  const index = wordIndex(store);
+  const ocr = ocrFixes(key);
+  const spelled = [key, ...ocr].flatMap((c) => index.corrections(c, spell).map((fixed) => ({ from: c, fixed })));
+  const tries = [...ocr.map((c) => ({ from: c, fixed: c })), ...spelled];
+  const hits = new Map<string, { ing: Ingredient; as: string }>();
+  for (const t of tries) {
+    for (const v of [t.fixed, ...variants(t.fixed)]) {
+      const hit = store.findExact(v);
+      // Numbers are compared after the OCR fix, so "alcoho1" -> "alcohol" passes but PEG-40 never becomes PEG-60.
+      if (hit && sameNumbers(t.from, v)) { if (!hits.has(hit.id)) hits.set(hit.id, { ing: hit, as: v }); break; }
+    }
+    if (hits.size && ocr.includes(t.fixed)) break; // a plain OCR fix that matched wins
+  }
+  if (hits.size === 1) {
+    const [{ ing, as }] = hits.values();
+    return { ...base, ingredient: ing, method: 'corrected', matchedAs: as };
+  }
+
   let best: { id: string; sim: number; text: string } | undefined;
   for (const syn of store.fuzzyCandidates(key)) {
     const sim = trigramSimilarity(key, syn.text_normalized);
@@ -101,6 +130,11 @@ export function matchOne(item: ParsedItem, store: IngredientStore, rubric: Rubri
     if (ing && best.sim >= rubric.matching.fuzzy_candidate_floor) {
       return { ...base, uncertain: { candidate: ing, similarity: best.sim } };
     }
+  }
+  // Last resort, as a suggestion only: the name without its leading words ("malted barley flour" -> "barley flour").
+  for (const h of headNouns(stripFormWords(key))) {
+    const hit = store.findExact(h) ?? store.findExact(variants(h)[0] ?? '');
+    if (hit) return { ...base, uncertain: { candidate: hit, similarity: trigramSimilarity(key, h) } };
   }
   return base;
 }

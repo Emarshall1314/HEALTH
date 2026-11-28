@@ -157,4 +157,17 @@ export const MIGRATIONS: string[] = [
   -- Non-secret app settings (AI provider, model, on/off). API keys live in the phone's secure storage.
   CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `,
+  `
+  -- Wikidata id (finds the right Wikipedia article) and the cached ingredient profile shown when you tap one.
+  ALTER TABLE ingredients ADD COLUMN wikidata TEXT;
+  ALTER TABLE ingredients ADD COLUMN traits TEXT; -- JSON array of dietary traits
+  CREATE TABLE ingredient_about (
+    ingredient_id TEXT PRIMARY KEY,
+    summary TEXT, origin TEXT, history TEXT, manufacturing TEXT,
+    sources TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  );
+  `,
 ];

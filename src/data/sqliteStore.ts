@@ -10,7 +10,7 @@ type Row = Record<string, unknown>;
 
 function toIngredient(r: Row | undefined): Ingredient | undefined {
   if (!r) return undefined;
-  const out = { ...r, undisclosed_mixture: !!r.undisclosed_mixture } as unknown as Ingredient;
+  const out = { ...r, undisclosed_mixture: !!r.undisclosed_mixture, traits: typeof r.traits === 'string' ? JSON.parse(r.traits) : undefined } as unknown as Ingredient;
   for (const k of Object.keys(out) as (keyof Ingredient)[]) if (out[k] === null) delete out[k];
   return out;
 }
@@ -51,6 +51,16 @@ export class SqliteStore implements IngredientStore {
     } catch {
       return [];
     }
+  }
+  private vocab?: Set<string>;
+  vocabulary(): Set<string> {
+    if (!this.vocab) {
+      this.vocab = new Set();
+      for (const r of this.db.prepare("SELECT text_normalized FROM synonyms").all() as { text_normalized: string }[]) {
+        for (const w of r.text_normalized.match(/[a-z]+/g) ?? []) this.vocab.add(w);
+      }
+    }
+    return this.vocab;
   }
   flagsFor(id: string) { return this.db.prepare('SELECT * FROM flags WHERE ingredient_id = ?').all(id) as Flag[]; }
   marketStatusFor(id: string) {

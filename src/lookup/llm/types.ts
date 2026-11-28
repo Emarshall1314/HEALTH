@@ -43,6 +43,18 @@ export interface ProviderAnswer {
   seenHosts?: string[];
 }
 
+/** One structured request: the same shape works for every provider. */
+export interface LlmTask {
+  system: string;
+  /** The user message; `jsonInText` = the provider has no structured output, so ask for JSON in the text. */
+  user(jsonInText: boolean): string;
+  schema: object;
+  toolName: string;
+  toolDescription: string;
+  /** Reference pages the app supplied; they count as "retrieved". */
+  contextUrls: string[];
+}
+
 export interface Provider {
   id: ProviderId;
   label: string;
@@ -50,5 +62,5 @@ export interface Provider {
   searches: boolean;
   defaultModel: string;
   modelHint: string;
-  ask(cfg: LlmConfig, req: EvidenceRequest, fetchImpl: typeof fetch): Promise<ProviderAnswer>;
+  ask(cfg: LlmConfig, task: LlmTask, fetchImpl: typeof fetch): Promise<ProviderAnswer>;
 }

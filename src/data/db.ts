@@ -2,6 +2,7 @@
 // this file adds migrations, the product cache, scan history, unknowns and preferences.
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { normalizeName } from '../engine/normalize';
 import type { FoodCategory, Nutriments } from '../engine/nutrition';
 import type { Market, UseType } from '../engine/types';
 import type { OffProduct, ProductType } from '../lookup/off';
@@ -205,4 +206,23 @@ export function setSensitivities(db: Pick<SQLiteDatabase, 'runSync'>, ids: strin
 
 export function setHomeMarket(db: SQLiteDatabase, market: Market) {
   db.runSync('UPDATE user_prefs SET home_market = ? WHERE id = 1', market);
+}
+
+// ---------------- diets and learned names ----------------
+
+export function getDiets(db: Pick<SQLiteDatabase, 'getFirstSync'>): string[] {
+  const v = getSetting(db, 'diets');
+  return v ? (JSON.parse(v) as string[]) : [];
+}
+
+export function setDiets(db: Pick<SQLiteDatabase, 'runSync'>, ids: string[]) {
+  setSetting(db, 'diets', JSON.stringify([...new Set(ids)]));
+}
+
+/** Remember a correction you made, so the same label text matches straight away next time. */
+export function addLearnedSynonym(db: Pick<SQLiteDatabase, 'runSync'>, text: string, ingredientId: string) {
+  const n = normalizeName(text);
+  if (n.length < 2) return;
+  const r = db.runSync("INSERT OR IGNORE INTO synonyms (text_normalized, ingredient_id, type) VALUES (?, ?, 'learned')", n, ingredientId);
+  if (r.changes) db.runSync('INSERT INTO synonyms_fts (text_normalized, ingredient_id) VALUES (?, ?)', n, ingredientId);
 }

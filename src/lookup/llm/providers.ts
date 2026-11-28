@@ -1,7 +1,7 @@
 // Provider adapters over plain HTTP (React Native has fetch; no provider SDK runs there reliably).
 // Each returns the answer JSON plus the URLs it actually retrieved, for validate.ts to check.
 import { EVIDENCE_SCHEMA, extractJson, SYSTEM_PROMPT, userMessage } from './prompt';
-import type { EvidenceRequest, LlmConfig, Provider, ProviderAnswer, ProviderId } from './types';
+import type { EvidenceRequest, LlmConfig, LlmTask, Provider, ProviderAnswer, ProviderId } from './types';
 
 async function post(fetchImpl: typeof fetch, url: string, headers: Record<string, string>, body: unknown): Promise<Record<string, unknown>> {
   const res = await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
@@ -17,12 +17,16 @@ async function post(fetchImpl: typeof fetch, url: string, headers: Record<string
 // ------------------------------------------------------------ Anthropic (Claude)
 type Block = Record<string, unknown> & { type: string };
 
-export const RECORD_TOOL = {
-  name: 'record_evidence',
-  description: 'Record the evidence you found for this ingredient. Call exactly once, after searching.',
-  strict: true,
-  input_schema: EVIDENCE_SCHEMA,
-};
+/** The evidence-gathering task (flags, evidence level). */
+export function evidenceTask(req: EvidenceRequest): LlmTask {
+  return {
+    system: SYSTEM_PROMPT, user: (jsonInText) => userMessage(req, jsonInText), schema: EVIDENCE_SCHEMA,
+    toolName: 'record_evidence', toolDescription: 'Record the evidence you found for this ingredient. Call exactly once, after searching.',
+    contextUrls: (req.context ?? []).map((c) => c.url),
+  };
+}
+
+const recordTool = (t: LlmTask) => ({ name: t.toolName, description: t.toolDescription, strict: true, input_schema: t.schema });
 
 export function anthropicSeenUrls(content: Block[]): string[] {
   const urls: string[] = [];
@@ -37,23 +41,23 @@ export function anthropicSeenUrls(content: Block[]): string[] {
 
 const anthropic: Provider = {
   id: 'anthropic', label: 'Anthropic (Claude)', searches: true, defaultModel: 'claude-opus-5-5', modelHint: 'e.g. claude-opus-5-5',
-  async ask(cfg, req, fetchImpl) {
-    const messages: unknown[] = [{ role: 'user', content: userMessage(req) }];
+  async ask(cfg, task, fetchImpl) {
+    const messages: unknown[] = [{ role: 'user', content: task.user(false) }];
     const seen: string[] = [];
     // pause_turn = the server-side search loop wants another round; send the turn back to continue.
     for (let round = 0; round < 4; round++) {
       const res = await post(fetchImpl, 'https://api.anthropic.com/v1/messages', { 'x-api-key': cfg.apiKey, 'anthropic-version': '2023-06-01' }, {
-        model: cfg.model, max_tokens: 16000, system: SYSTEM_PROMPT, messages,
-        tools: [{ type: 'web_search_20260209', name: 'web_search', max_uses: 5 }, RECORD_TOOL],
+        model: cfg.model, max_tokens: 16000, system: task.system, messages,
+        tools: [{ type: 'web_search_20260209', name: 'web_search', max_uses: 5 }, recordTool(task)],
         tool_choice: { type: 'auto' },
       });
       const content = (res.content ?? []) as Block[];
       seen.push(...anthropicSeenUrls(content));
       if (res.stop_reason === 'refusal') throw new Error('The model declined this request');
-      const call = content.find((b) => b.type === 'tool_use' && b.name === 'record_evidence');
-      if (call) return { json: call.input, seenUrls: seen };
+      const call = content.find((b) => b.type === 'tool_use' && b.name === task.toolName);
+      if (call) return { json: call.input, seenUrls: [...seen, ...task.contextUrls] };
       messages.push({ role: 'assistant', content });
-      if (res.stop_reason !== 'pause_turn') messages.push({ role: 'user', content: 'Call record_evidence now with what you found.' });
+      if (res.stop_reason !== 'pause_turn') messages.push({ role: 'user', content: `Call ${task.toolName} now with what you found.` });
     }
     throw new Error('No answer after several rounds');
   },
@@ -83,13 +87,14 @@ export function openaiParse(res: Record<string, unknown>): ProviderAnswer {
 
 const openai: Provider = {
   id: 'openai', label: 'OpenAI', searches: true, defaultModel: '', modelHint: 'a current model with web search, e.g. gpt-5',
-  async ask(cfg, req, fetchImpl) {
+  async ask(cfg, task, fetchImpl) {
     const res = await post(fetchImpl, 'https://api.openai.com/v1/responses', { Authorization: `Bearer ${cfg.apiKey}` }, {
-      model: cfg.model, instructions: SYSTEM_PROMPT, input: userMessage(req),
+      model: cfg.model, instructions: task.system, input: task.user(false),
       tools: [{ type: 'web_search' }], include: ['web_search_call.action.sources'],
-      text: { format: { type: 'json_schema', name: 'evidence', schema: EVIDENCE_SCHEMA, strict: true } },
+      text: { format: { type: 'json_schema', name: task.toolName, schema: task.schema, strict: true } },
     });
-    return openaiParse(res);
+    const a = openaiParse(res);
+    return { ...a, seenUrls: [...a.seenUrls, ...task.contextUrls] };
   },
 };
 
@@ -107,13 +112,14 @@ export function geminiParse(res: Record<string, unknown>): ProviderAnswer {
 
 const gemini: Provider = {
   id: 'gemini', label: 'Google Gemini', searches: true, defaultModel: '', modelHint: 'a current model with Google Search, e.g. gemini-2.5-pro',
-  async ask(cfg, req, fetchImpl) {
+  async ask(cfg, task, fetchImpl) {
     const res = await post(fetchImpl, `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`, { 'x-goog-api-key': cfg.apiKey }, {
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      contents: [{ role: 'user', parts: [{ text: userMessage(req, true) }] }],
+      systemInstruction: { parts: [{ text: task.system }] },
+      contents: [{ role: 'user', parts: [{ text: task.user(true) }] }],
       tools: [{ google_search: {} }],
     });
-    return geminiParse(res);
+    const a = geminiParse(res);
+    return { ...a, seenUrls: [...a.seenUrls, ...task.contextUrls] };
   },
 };
 
@@ -126,19 +132,25 @@ export function compatibleParse(res: Record<string, unknown>, contextUrls: strin
 
 const compatible: Provider = {
   id: 'openai-compatible', label: 'Other (OpenAI-compatible)', searches: false, defaultModel: '', modelHint: 'the model name your service uses',
-  async ask(cfg, req, fetchImpl) {
+  async ask(cfg, task, fetchImpl) {
     if (!cfg.baseUrl) throw new Error('Set the base URL for this service');
     const res = await post(fetchImpl, `${cfg.baseUrl.replace(/\/+$/, '')}/chat/completions`, cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : {}, {
       model: cfg.model,
-      messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: userMessage(req, true) }],
+      messages: [{ role: 'system', content: task.system }, { role: 'user', content: task.user(true) }],
       response_format: { type: 'json_object' },
     });
-    return compatibleParse(res, (req.context ?? []).map((c) => c.url));
+    return compatibleParse(res, task.contextUrls);
   },
 };
 
 export const PROVIDERS: Record<ProviderId, Provider> = { anthropic, openai, gemini, 'openai-compatible': compatible };
 
+/** Evidence for an ingredient (flags, evidence level). */
 export function askProvider(cfg: LlmConfig, req: EvidenceRequest, fetchImpl: typeof fetch = fetch): Promise<ProviderAnswer> {
-  return PROVIDERS[cfg.provider].ask(cfg, req, fetchImpl);
+  return PROVIDERS[cfg.provider].ask(cfg, evidenceTask(req), fetchImpl);
+}
+
+/** Any structured task (e.g. the ingredient profile in about.ts). */
+export function askTask(cfg: LlmConfig, task: LlmTask, fetchImpl: typeof fetch = fetch): Promise<ProviderAnswer> {
+  return PROVIDERS[cfg.provider].ask(cfg, task, fetchImpl);
 }

@@ -10,7 +10,7 @@ import { Button } from '../src/ui/Button';
 import { colors } from '../src/ui/theme';
 
 const FIELDS: [PanelField, string, string][] = [
-  ['energy_kj', 'Energy', 'kJ'], ['sugars', 'Sugars', 'g'], ['saturated_fat', 'Saturated fat', 'g'], ['fat', 'Total fat', 'g'],
+  ['energy_kj', 'Energy', 'kJ'], ['carbs', 'Carbohydrate', 'g'], ['sugars', 'Sugars', 'g'], ['saturated_fat', 'Saturated fat', 'g'], ['fat', 'Total fat', 'g'],
   ['salt', 'Salt', 'g'], ['protein', 'Protein', 'g'], ['fibre', 'Fibre', 'g'],
 ];
 const CATEGORIES: [FoodCategory, string][] = [
@@ -45,6 +45,7 @@ export default function Nutrition() {
       nutriments: {
         energy_kj: get('energy_kj')!, sugars: get('sugars')!, saturated_fat: get('saturated_fat')!, salt: get('salt')!,
         protein: get('protein') ?? 0, ...(get('fat') !== undefined && { fat: get('fat') }), ...(get('fibre') !== undefined && { fibre: get('fibre') }),
+        ...(get('carbs') !== undefined && { carbs: get('carbs') }),
         fvl_percent: num(fvl) || 0, sweeteners,
       },
       nutritionOcr: undefined,

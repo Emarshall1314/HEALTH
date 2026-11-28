@@ -10,7 +10,8 @@ import { lookupBarcode } from '../src/lookup/off';
 import { ingredientsLookUsable } from '../src/pipeline';
 import { updateDraft } from '../src/state/draft';
 import { Button } from '../src/ui/Button';
-import { colors } from '../src/ui/theme';
+import { Ionicons } from '../src/ui/kit';
+import { colors, displayName, space, type } from '../src/ui/theme';
 
 type State = { kind: 'loading' } | { kind: 'photo'; reason: string; name?: string };
 
@@ -36,7 +37,7 @@ export default function Lookup() {
         } else if (cached) {
           product = cached; // offline: an old copy beats nothing
         } else if (!cancelled) {
-          setState({ kind: 'photo', reason: res.status === 'offline' ? "You're offline and this product isn't saved yet." : 'This barcode isn\'t in Open Food Facts or Open Beauty Facts yet.' });
+          setState({ kind: 'photo', reason: res.status === 'offline' ? "You're offline and this product isn't saved yet." : "This barcode isn't in Open Food Facts or Open Beauty Facts yet." });
           return;
         }
       }
@@ -58,25 +59,23 @@ export default function Lookup() {
   if (state.kind === 'loading') {
     return (
       <View style={styles.page}>
-        <ActivityIndicator />
-        <Text style={styles.muted}>Looking up {code}…</Text>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={[type.small, { textAlign: 'center' }]}>Looking up {code}…</Text>
       </View>
     );
   }
   return (
     <View style={styles.page}>
-      {state.name && <Text style={styles.title}>{state.name}</Text>}
-      <Text style={styles.body}>{state.reason}</Text>
-      <Text style={styles.body}>A photo of the ingredient label works offline and is the more reliable source anyway.</Text>
-      <Button label="Photograph the label" onPress={() => router.replace({ pathname: '/', params: { mode: 'label', keep: '1' } })} />
-      <Button label="Type it instead" kind="secondary" onPress={() => router.replace('/review')} />
+      <Ionicons name="document-text-outline" size={48} color={colors.primary} style={{ alignSelf: 'center' }} />
+      {state.name && <Text style={[type.title, { textAlign: 'center' }]}>{displayName(state.name)}</Text>}
+      <Text style={[type.body, { textAlign: 'center' }]}>{state.reason}</Text>
+      <Text style={[type.small, { textAlign: 'center' }]}>A photo of the ingredient label works offline and is the more reliable source anyway.</Text>
+      <Button label="Photograph the label" icon="camera" onPress={() => router.replace({ pathname: '/', params: { mode: 'label', keep: '1' } })} />
+      <Button label="Type it instead" kind="quiet" onPress={() => router.replace('/review')} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, padding: 24, gap: 14, justifyContent: 'center', backgroundColor: colors.bg },
-  title: { fontSize: 20, fontWeight: '700', color: colors.text },
-  body: { fontSize: 16, lineHeight: 22, color: colors.text },
-  muted: { color: colors.muted, textAlign: 'center' },
+  page: { flex: 1, padding: space.xl, gap: space.lg, justifyContent: 'center', backgroundColor: colors.bg },
 });

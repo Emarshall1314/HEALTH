@@ -33,15 +33,32 @@ describe('match', () => {
     expect(run('Some name 122-99-6')[0]).toMatchObject({ method: 'cas', ingredient: { id: 'phenoxyethanol' } });
   });
 
-  it('fuzzy >= 0.85 matches; below that is uncertain, not scored', () => {
-    const [good] = run('Methylisothiazolinon');
-    expect(good.method).toBe('fuzzy');
-    expect(good.ingredient?.id).toBe('mit');
-    expect(good.similarity).toBeGreaterThanOrEqual(0.85);
+  it('fixes spelling and OCR slips automatically, and says what it matched as', () => {
+    const r = run('Methylisothiazolinon, Phenoxyethan0l, Glycerinn, Cetearyl Alchohol, Cetearyl Alcoho1');
+    expect(r.map((m) => [m.ingredient?.id, m.method])).toEqual([
+      ['mit', 'corrected'], ['phenoxyethanol', 'corrected'], ['glycerin', 'corrected'], ['cetearyl_alcohol', 'corrected'], ['cetearyl_alcohol', 'corrected'],
+    ]);
+    expect(r[1].matchedAs).toBe('phenoxyethanol');
+  });
 
-    const [unsure] = run('Phenoxyethan0l');
-    expect(unsure.ingredient).toBeUndefined();
-    expect(unsure.uncertain?.candidate.id).toBe('phenoxyethanol');
+  it('form words are dropped: instant oats is oats', () => {
+    const store2 = new MemoryStore({ ...testStoreData, ingredients: [...testStoreData.ingredients,
+      { id: 'oats', canonical_name: 'Oats', category: 'whole food', domains: 'food', evidence_level: 'robust', history_of_use: 'traditional', status: 'curated', origin: 'seed' }] });
+    const r = match(parse('Instant oats, quick-cooking rolled oats, organic stone-ground whole grain oats, Steel-cut Oats').items, store2);
+    expect(r.map((m) => [m.ingredient?.id, m.method])).toEqual([['oats', 'variant'], ['oats', 'variant'], ['oats', 'variant'], ['oats', 'variant']]);
+  });
+
+  it('does not "correct" a real but unknown chemical into a different one', () => {
+    const store2 = new MemoryStore({ ...testStoreData, ingredients: [...testStoreData.ingredients,
+      { id: 'sorbitol', canonical_name: 'Sorbitol', category: 'humectant', domains: 'both', evidence_level: 'robust', history_of_use: 'long_commercial', status: 'curated', origin: 'seed' }] });
+    const [m] = match(parse('Sorbitan').items, store2);
+    expect(m.ingredient).toBeUndefined();
+  });
+
+  it('leading descriptive words become a suggestion, not an automatic match', () => {
+    const [m] = run('Belgian dark cocoa butter');
+    expect(m.ingredient).toBeUndefined();
+    expect(m.uncertain?.candidate.id).toBe('cocoa_butter');
   });
 
   it('undisclosed mixtures match their own entry', () => {

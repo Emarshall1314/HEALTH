@@ -44,6 +44,11 @@ export class MemoryStore implements IngredientStore {
   findByCI(ci: string) { const id = this.byCI.get(ci); return id ? this.byId.get(id) : undefined; }
   findByCas(cas: string) { const id = this.byCas.get(cas); return id ? this.byId.get(id) : undefined; }
   fuzzyCandidates(_n: string) { return this.synonyms; }
+  private vocab?: Set<string>;
+  vocabulary() {
+    this.vocab ??= new Set(this.synonyms.flatMap((s) => s.text_normalized.match(/[a-z]+/g) ?? []));
+    return this.vocab;
+  }
   flagsFor(id: string) { return this.data.flags.filter((f) => f.ingredient_id === id); }
   marketStatusFor(id: string) { return this.data.marketStatus.filter((m) => m.ingredient_id === id); }
 }

@@ -8,6 +8,7 @@ import { Seed, type SeedIngredient } from '../lib/model';
 
 type Lang = Record<string, string>;
 interface TaxEntry {
+  vegan?: Lang; vegetarian?: Lang; allergens?: Lang;
   name?: Lang; parents?: string[]; wikidata?: Lang; e_number?: Lang; additives_classes?: Lang;
   ciqual_food_code?: Lang; efsa_evaluation?: Lang; cas?: Lang; inci_functions?: Lang; cosing?: Lang;
 }
@@ -64,6 +65,45 @@ async function sampleCounts(): Promise<Map<string, number>> {
   return counts;
 }
 
+// ---- dietary traits from the taxonomy hierarchy and fields ----
+const ANCESTOR_TRAITS: Record<string, string[]> = {
+  'en:meat': ['meat'], 'en:poultry': ['meat', 'poultry'], 'en:beef': ['meat', 'red-meat'], 'en:pork': ['meat', 'red-meat'], 'en:lamb': ['meat', 'red-meat'],
+  'en:fish': ['fish'], 'en:shellfish': ['seafood'], 'en:dairy': ['dairy'], 'en:egg': ['egg'], 'en:honey': ['honey'],
+  'en:cereal': ['grain'], 'en:wheat': ['gluten'], 'en:barley': ['gluten'], 'en:rye': ['gluten'], 'en:spelt': ['gluten'],
+  'en:legume': ['legume'], 'en:soya': ['soy', 'legume'], 'en:soybean': ['soy', 'legume'], 'en:nut': ['nut'], 'en:peanut': ['peanut', 'legume'],
+  'en:added-sugar': ['added-sugar'], 'en:vegetable': ['vegetable'], 'en:fruit': ['fruit'], 'en:alcohol': ['alcohol'],
+  'en:starch': ['refined-starch'], 'en:potato': ['potato'], 'en:corn': ['corn'], 'en:olive-oil': ['olive-oil'],
+};
+const ALLERGEN_TRAITS: Record<string, string> = {
+  'en:gluten': 'gluten', 'en:milk': 'dairy', 'en:eggs': 'egg', 'en:fish': 'fish', 'en:crustaceans': 'seafood', 'en:molluscs': 'seafood',
+  'en:soybeans': 'soy', 'en:nuts': 'nut', 'en:peanuts': 'peanut',
+};
+const UPF_CLASSES = ['colour', 'emulsifier', 'thickener', 'flavour enhancer', 'glazing agent', 'stabiliser', 'humectant'];
+
+function ancestors(tax: Taxonomy, tag: string, seen = new Set<string>()): Set<string> {
+  for (const p of tax[tag]?.parents ?? []) if (!seen.has(p)) { seen.add(p); ancestors(tax, p, seen); }
+  return seen;
+}
+
+function taxonomyTraits(tax: Taxonomy, tag: string): string[] {
+  const e = tax[tag];
+  const out = new Set<string>();
+  for (const a of [tag, ...ancestors(tax, tag)]) for (const t of ANCESTOR_TRAITS[a] ?? []) out.add(t);
+  const anc = ancestors(tax, tag);
+  if (anc.has('en:vegetable-oil-and-fat') && !anc.has('en:olive-oil') && tag !== 'en:olive-oil') out.add('seed-oil');
+  if (anc.has('en:cereal-flour') && !/whole/.test(tag)) out.add('refined-grain');
+  if (/whole-?grain|wholemeal|whole-wheat/.test(tag)) out.add('whole-grain');
+  const vegan = first(e?.vegan), vegetarian = first(e?.vegetarian);
+  if (vegan === 'no') out.add('not-vegan'); else if (vegan === 'maybe') out.add('maybe-animal');
+  if (vegetarian === 'no') out.add('not-vegetarian');
+  for (const a of (first(e?.allergens) ?? '').split(',').map((x) => x.trim())) if (ALLERGEN_TRAITS[a]) out.add(ALLERGEN_TRAITS[a]);
+  for (const c of (first(e?.additives_classes) ?? '').split(',').map((x) => x.trim().replace(/^en:/, '').replace(/-/g, ' '))) {
+    if (c === 'sweetener') out.add('sweetener');
+    if (UPF_CLASSES.includes(c)) out.add('upf-marker');
+  }
+  return [...out];
+}
+
 const tagSlug = (tag: string) => tag.replace(/^[a-z]{2}:/, '');
 const first = (v?: Lang) => (v ? (v.en ?? Object.values(v)[0]) : undefined);
 const cleanAdditiveName = (n: string) => n.replace(/^e\s?\d{3,4}[a-z]*\s*[-–]\s*/i, '').trim();
@@ -97,7 +137,7 @@ export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
     const ing = seed.add(base({
       id: eNumber.toLowerCase(), canonical_name: canonical, e_number: eNumber, category: cls(e.additives_classes) ?? 'additive',
       domains: 'food', history_of_use: 'long_commercial', evidence_level: e.efsa_evaluation ? 'moderate' : 'none',
-      wikidata: first(e.wikidata), frequency: offCounts.get(tag) ?? 0, sourceTags: [tag],
+      wikidata: first(e.wikidata), frequency: offCounts.get(tag) ?? 0, sourceTags: [tag], traits: taxonomyTraits(offAdd, tag),
     }));
     seed.addSynonym(eNumber, ing.id, 'E-number');
     for (const [lang, n] of names(e)) seed.addSynonym(cleanAdditiveName(n), ing.id, lang === 'en' ? 'common' : 'other-language', lang);
@@ -119,7 +159,7 @@ export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
       // Plain foods with a CIQUAL composition entry are treated as traditional; the drafting step refines this.
       history_of_use: e.ciqual_food_code && !num ? 'traditional' : 'long_commercial',
       evidence_level: e.ciqual_food_code && !num ? 'moderate' : 'none',
-      wikidata: first(e.wikidata), frequency: offCounts.get(tag) ?? 0, sourceTags: [tag],
+      wikidata: first(e.wikidata), frequency: offCounts.get(tag) ?? 0, sourceTags: [tag], traits: taxonomyTraits(offIng, tag),
       undisclosed_mixture: UNDISCLOSED.has(tag) || undefined,
     }));
     for (const [lang, n] of names(e)) seed.addSynonym(n, ing.id, lang === 'en' ? 'common' : 'other-language', lang);

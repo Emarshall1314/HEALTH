@@ -1,111 +1,918 @@
 {
-  "version": "1.1.0",
+  "version": "1.3.0",
   "description": "All scoring numbers live here. Changing this file and bumping version re-scores everything.",
-
   "bands": [
-    { "id": "great", "label": "Great", "min": 80, "max": 100 },
-    { "id": "good", "label": "Good", "min": 60, "max": 79 },
-    { "id": "caution", "label": "Caution", "min": 40, "max": 59 },
-    { "id": "avoid", "label": "Avoid", "min": 0, "max": 39 }
+    {
+      "id": "great",
+      "label": "Great",
+      "min": 80,
+      "max": 100
+    },
+    {
+      "id": "good",
+      "label": "Good",
+      "min": 60,
+      "max": 79
+    },
+    {
+      "id": "caution",
+      "label": "Caution",
+      "min": 40,
+      "max": 59
+    },
+    {
+      "id": "avoid",
+      "label": "Avoid",
+      "min": 0,
+      "max": 39
+    }
   ],
-
   "base": {
     "traditional": 100,
     "long_commercial": 85,
     "novel": 70
   },
   "novel_confidence_cap": 0.5,
-
   "bonus": {
     "evidence_level": "robust",
     "value": 10,
     "max_score": 100
   },
-
   "confidence": {
-    "by_evidence_level": { "robust": 0.9, "moderate": 0.7, "limited": 0.5, "none": 0.2 },
+    "by_evidence_level": {
+      "robust": 0.9,
+      "moderate": 0.7,
+      "limited": 0.5,
+      "none": 0.2
+    },
     "provisional_multiplier": 0.8
   },
-
-  "undisclosed_mixture": { "score": 50, "confidence": 0.3 },
-
+  "undisclosed_mixture": {
+    "score": 50,
+    "confidence": 0.3
+  },
   "flag_rules": [
-    { "id": "iarc_1", "authority": "IARC", "classification": "Group 1", "endpoint": "cancer", "penalty": 70, "severity": "critical", "label": "known carcinogen (IARC Group 1)", "meaning": "Strong evidence it can cause cancer in humans at some exposure. Says nothing about the dose in this product." },
-    { "id": "iarc_2a", "authority": "IARC", "classification": "Group 2A", "endpoint": "cancer", "penalty": 50, "severity": "high", "label": "probable carcinogen (IARC 2A)", "meaning": "Limited human evidence plus sufficient animal evidence of cancer hazard." },
-    { "id": "iarc_2b", "authority": "IARC", "classification": "Group 2B", "endpoint": "cancer", "penalty": 35, "severity": "moderate", "label": "possible carcinogen (IARC 2B)", "meaning": "Limited evidence of cancer hazard. Hazard, not risk." },
-    { "id": "prop65_cancer", "authority": "Prop 65", "classification": "cancer", "endpoint": "cancer", "penalty": 20, "severity": "moderate", "label": "Prop 65 listed (cancer)", "meaning": "California lists it as known to cause cancer. Listing is about hazard, not the amount here." },
-    { "id": "prop65_repro", "authority": "Prop 65", "classification": "reproductive", "endpoint": "reproductive", "penalty": 25, "severity": "moderate", "label": "Prop 65 listed (reproductive harm)", "meaning": "California lists it as known to cause reproductive harm." },
-    { "id": "eu_repro", "authority": "EU CLP", "classification": "reproductive toxicant", "endpoint": "reproductive", "penalty": 25, "severity": "high", "label": "EU reproductive toxicant", "meaning": "Classified by the EU as toxic to reproduction." },
-    { "id": "ed_identified", "authority": "EU ED list", "classification": "identified", "endpoint": "endocrine", "penalty": 30, "severity": "high", "label": "endocrine disruptor (EU identified)", "meaning": "Identified by an EU authority as an endocrine disruptor." },
-    { "id": "ed_suspected", "authority": "EU ED list", "classification": "under assessment", "endpoint": "endocrine", "penalty": 15, "severity": "moderate", "label": "suspected endocrine disruptor", "meaning": "Under EU assessment as a possible endocrine disruptor; evidence not settled." },
-    { "id": "sensitizer", "authority": "EU fragrance allergen", "classification": "allergen", "endpoint": "sensitization", "penalty": 15, "severity": "low", "topical_only": true, "allergen": true, "label": "skin allergen", "meaning": "Can trigger skin allergy in sensitised people." },
-    { "id": "strong_sensitizer", "authority": "EU SCCS", "classification": "strong sensitizer", "endpoint": "sensitization", "penalty": 15, "severity": "high", "topical_only": true, "allergen": true, "label": "strong skin sensitizer", "meaning": "Frequent cause of contact allergy; EU bans it in leave-on products." },
-    { "id": "eu_annex_limit", "authority": "EU Annex III-VI", "classification": "allowed with limits", "endpoint": "regulatory", "penalty": 5, "severity": "none", "blocks_bonus": false, "label": "allowed with concentration limits (EU)", "meaning": "Permitted in cosmetics up to a maximum concentration." }
+    {
+      "id": "iarc_1",
+      "authority": "IARC",
+      "classification": "Group 1",
+      "endpoint": "cancer",
+      "penalty": 70,
+      "severity": "critical",
+      "label": "known carcinogen (IARC Group 1)",
+      "meaning": "Strong evidence it can cause cancer in humans at some exposure. Says nothing about the dose in this product."
+    },
+    {
+      "id": "iarc_2a",
+      "authority": "IARC",
+      "classification": "Group 2A",
+      "endpoint": "cancer",
+      "penalty": 50,
+      "severity": "high",
+      "label": "probable carcinogen (IARC 2A)",
+      "meaning": "Limited human evidence plus sufficient animal evidence of cancer hazard."
+    },
+    {
+      "id": "iarc_2b",
+      "authority": "IARC",
+      "classification": "Group 2B",
+      "endpoint": "cancer",
+      "penalty": 35,
+      "severity": "moderate",
+      "label": "possible carcinogen (IARC 2B)",
+      "meaning": "Limited evidence of cancer hazard. Hazard, not risk."
+    },
+    {
+      "id": "prop65_cancer",
+      "authority": "Prop 65",
+      "classification": "cancer",
+      "endpoint": "cancer",
+      "penalty": 20,
+      "severity": "moderate",
+      "label": "Prop 65 listed (cancer)",
+      "meaning": "California lists it as known to cause cancer. Listing is about hazard, not the amount here."
+    },
+    {
+      "id": "prop65_repro",
+      "authority": "Prop 65",
+      "classification": "reproductive",
+      "endpoint": "reproductive",
+      "penalty": 25,
+      "severity": "moderate",
+      "label": "Prop 65 listed (reproductive harm)",
+      "meaning": "California lists it as known to cause reproductive harm."
+    },
+    {
+      "id": "eu_repro",
+      "authority": "EU CLP",
+      "classification": "reproductive toxicant",
+      "endpoint": "reproductive",
+      "penalty": 25,
+      "severity": "high",
+      "label": "EU reproductive toxicant",
+      "meaning": "Classified by the EU as toxic to reproduction."
+    },
+    {
+      "id": "ed_identified",
+      "authority": "EU ED list",
+      "classification": "identified",
+      "endpoint": "endocrine",
+      "penalty": 30,
+      "severity": "high",
+      "label": "endocrine disruptor (EU identified)",
+      "meaning": "Identified by an EU authority as an endocrine disruptor."
+    },
+    {
+      "id": "ed_suspected",
+      "authority": "EU ED list",
+      "classification": "under assessment",
+      "endpoint": "endocrine",
+      "penalty": 15,
+      "severity": "moderate",
+      "label": "suspected endocrine disruptor",
+      "meaning": "Under EU assessment as a possible endocrine disruptor; evidence not settled."
+    },
+    {
+      "id": "sensitizer",
+      "authority": "EU fragrance allergen",
+      "classification": "allergen",
+      "endpoint": "sensitization",
+      "penalty": 15,
+      "severity": "low",
+      "topical_only": true,
+      "allergen": true,
+      "label": "skin allergen",
+      "meaning": "Can trigger skin allergy in sensitised people."
+    },
+    {
+      "id": "strong_sensitizer",
+      "authority": "EU SCCS",
+      "classification": "strong sensitizer",
+      "endpoint": "sensitization",
+      "penalty": 15,
+      "severity": "high",
+      "topical_only": true,
+      "allergen": true,
+      "label": "strong skin sensitizer",
+      "meaning": "Frequent cause of contact allergy; EU bans it in leave-on products."
+    },
+    {
+      "id": "eu_annex_limit",
+      "authority": "EU Annex III-VI",
+      "classification": "allowed with limits",
+      "endpoint": "regulatory",
+      "penalty": 5,
+      "severity": "none",
+      "blocks_bonus": false,
+      "label": "allowed with concentration limits (EU)",
+      "meaning": "Permitted in cosmetics up to a maximum concentration."
+    }
   ],
-
   "market_rules": {
-    "home_ban": { "endpoint": "regulatory", "score_cap": 10, "severity": "critical", "label": "banned for this use where you are" },
-    "elsewhere": { "endpoint": "regulatory", "penalty": 40, "severity": "high", "statuses": ["banned", "phasing out"], "label": "banned in another major market" },
+    "home_ban": {
+      "endpoint": "regulatory",
+      "score_cap": 10,
+      "severity": "critical",
+      "label": "banned for this use where you are"
+    },
+    "elsewhere": {
+      "endpoint": "regulatory",
+      "penalty": 40,
+      "severity": "high",
+      "statuses": [
+        "banned",
+        "phasing out"
+      ],
+      "label": "banned in another major market"
+    },
     "phase_out_counts_as_ban": true
   },
-
-  "severity_order": ["none", "low", "moderate", "high", "critical"],
-  "severity_caps": { "moderate": 59, "high": 49, "critical": 39 },
-
+  "severity_order": [
+    "none",
+    "low",
+    "moderate",
+    "high",
+    "critical"
+  ],
+  "severity_caps": {
+    "moderate": 59,
+    "high": 49,
+    "critical": 39
+  },
   "rinse_off": {
     "topical_penalty_multiplier": 0.5,
     "severity_steps_down": 1
   },
-
   "product": {
     "position_weight": "inverse_sqrt",
     "incomplete_below_matched_share": 0.8,
     "top_concerns": 3
   },
-
   "matching": {
     "fuzzy_threshold": 0.85,
-    "fuzzy_candidate_floor": 0.5
+    "fuzzy_candidate_floor": 0.5,
+    "spell_min_word_length": 4,
+    "spell_long_word_length": 10,
+    "spell_max_edits_short": 1,
+    "spell_max_edits_long": 2
   },
-
   "nutrition": {
     "grade_ranges": {
-      "A": [80, 100], "B": [60, 79], "C": [40, 59], "D": [20, 39], "E": [0, 19]
+      "A": [
+        80,
+        100
+      ],
+      "B": [
+        60,
+        79
+      ],
+      "C": [
+        40,
+        59
+      ],
+      "D": [
+        20,
+        39
+      ],
+      "E": [
+        0,
+        19
+      ]
     },
     "points_bounds": {
-      "general": { "A": [-17, 0], "B": [1, 2], "C": [3, 10], "D": [11, 18], "E": [19, 55] },
-      "fats": { "A": [-17, -6], "B": [-5, 2], "C": [3, 10], "D": [11, 18], "E": [19, 55] },
-      "drink": { "B": [-18, 2], "C": [3, 6], "D": [7, 9], "E": [10, 54] }
+      "general": {
+        "A": [
+          -17,
+          0
+        ],
+        "B": [
+          1,
+          2
+        ],
+        "C": [
+          3,
+          10
+        ],
+        "D": [
+          11,
+          18
+        ],
+        "E": [
+          19,
+          55
+        ]
+      },
+      "fats": {
+        "A": [
+          -17,
+          -6
+        ],
+        "B": [
+          -5,
+          2
+        ],
+        "C": [
+          3,
+          10
+        ],
+        "D": [
+          11,
+          18
+        ],
+        "E": [
+          19,
+          55
+        ]
+      },
+      "drink": {
+        "B": [
+          -18,
+          2
+        ],
+        "C": [
+          3,
+          6
+        ],
+        "D": [
+          7,
+          9
+        ],
+        "E": [
+          10,
+          54
+        ]
+      }
     },
     "_tables_note": "Nutri-Score 2023 thresholds. Each array lists the lower-exclusive thresholds: points = number of thresholds the value is strictly greater than.",
     "tables": {
       "general": {
-        "energy_kj": [335, 670, 1005, 1340, 1675, 2010, 2345, 2680, 3015, 3350],
-        "sugars": [3.4, 6.8, 10, 14, 17, 20, 24, 27, 31, 34, 37, 41, 44, 48, 51],
-        "saturated_fat": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-        "salt": [0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4, 2.6, 2.8, 3.0, 3.2, 3.4, 3.6, 3.8, 4.0],
-        "protein": [2.4, 4.8, 7.2, 9.6, 12, 14, 17],
-        "fibre": [3.0, 4.1, 5.2, 6.3, 7.4],
-        "fvl_points": [[40, 1], [60, 2], [80, 5]],
+        "energy_kj": [
+          335,
+          670,
+          1005,
+          1340,
+          1675,
+          2010,
+          2345,
+          2680,
+          3015,
+          3350
+        ],
+        "sugars": [
+          3.4,
+          6.8,
+          10,
+          14,
+          17,
+          20,
+          24,
+          27,
+          31,
+          34,
+          37,
+          41,
+          44,
+          48,
+          51
+        ],
+        "saturated_fat": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "salt": [
+          0.2,
+          0.4,
+          0.6,
+          0.8,
+          1.0,
+          1.2,
+          1.4,
+          1.6,
+          1.8,
+          2.0,
+          2.2,
+          2.4,
+          2.6,
+          2.8,
+          3.0,
+          3.2,
+          3.4,
+          3.6,
+          3.8,
+          4.0
+        ],
+        "protein": [
+          2.4,
+          4.8,
+          7.2,
+          9.6,
+          12,
+          14,
+          17
+        ],
+        "fibre": [
+          3.0,
+          4.1,
+          5.2,
+          6.3,
+          7.4
+        ],
+        "fvl_points": [
+          [
+            40,
+            1
+          ],
+          [
+            60,
+            2
+          ],
+          [
+            80,
+            5
+          ]
+        ],
         "protein_excluded_from_negative": 11,
         "red_meat_protein_cap": 2,
-        "grades": [["A", 0], ["B", 2], ["C", 10], ["D", 18]]
+        "grades": [
+          [
+            "A",
+            0
+          ],
+          [
+            "B",
+            2
+          ],
+          [
+            "C",
+            10
+          ],
+          [
+            "D",
+            18
+          ]
+        ]
       },
       "fats": {
-        "energy_from_satfat_kj": [120, 240, 360, 480, 600, 720, 840, 960, 1080, 1200],
-        "satfat_ratio_pct": [10, 16, 22, 28, 34, 40, 46, 52, 58, 64],
+        "energy_from_satfat_kj": [
+          120,
+          240,
+          360,
+          480,
+          600,
+          720,
+          840,
+          960,
+          1080,
+          1200
+        ],
+        "satfat_ratio_pct": [
+          10,
+          16,
+          22,
+          28,
+          34,
+          40,
+          46,
+          52,
+          58,
+          64
+        ],
         "kj_per_g_satfat": 37,
         "protein_excluded_from_negative": 7,
-        "grades": [["A", -6], ["B", 2], ["C", 10], ["D", 18]]
+        "grades": [
+          [
+            "A",
+            -6
+          ],
+          [
+            "B",
+            2
+          ],
+          [
+            "C",
+            10
+          ],
+          [
+            "D",
+            18
+          ]
+        ]
       },
       "drink": {
-        "energy_kj": [30, 90, 150, 210, 240, 270, 300, 330, 360, 390],
-        "sugars": [0.5, 2, 3.5, 5, 6, 7, 8, 9, 10, 11],
-        "protein": [1.2, 1.5, 1.8, 2.1, 2.4, 2.7, 3.0],
-        "fvl_points": [[40, 2], [60, 4], [80, 6]],
+        "energy_kj": [
+          30,
+          90,
+          150,
+          210,
+          240,
+          270,
+          300,
+          330,
+          360,
+          390
+        ],
+        "sugars": [
+          0.5,
+          2,
+          3.5,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "protein": [
+          1.2,
+          1.5,
+          1.8,
+          2.1,
+          2.4,
+          2.7,
+          3.0
+        ],
+        "fvl_points": [
+          [
+            40,
+            2
+          ],
+          [
+            60,
+            4
+          ],
+          [
+            80,
+            6
+          ]
+        ],
         "sweetener_points": 4,
-        "grades": [["B", 2], ["C", 6], ["D", 9]]
+        "grades": [
+          [
+            "B",
+            2
+          ],
+          [
+            "C",
+            6
+          ],
+          [
+            "D",
+            9
+          ]
+        ]
       }
     }
+  },
+  "diets": {
+    "_note": "How well a food fits a diet. Strict diets list forbidden traits (src/engine/traits.ts); pattern diets score 0-100: avoided traits cost share_points x the ingredient's label-weight share (at least presence_points), nutrition rules cost ok_points or poor_points.",
+    "share_points": 100,
+    "presence_points": 8,
+    "ok_points": 25,
+    "poor_points": 40,
+    "too_many_ingredients_points": 10,
+    "favour_bonus": 5,
+    "nova_points": {
+      "1": 0,
+      "2": 0,
+      "3": 15,
+      "4": 40
+    },
+    "bands": [
+      {
+        "id": "fits",
+        "label": "Fits well",
+        "min": 80
+      },
+      {
+        "id": "mostly",
+        "label": "Mostly fits",
+        "min": 60
+      },
+      {
+        "id": "partly",
+        "label": "Partly fits",
+        "min": 40
+      },
+      {
+        "id": "poor",
+        "label": "Poor fit",
+        "min": 0
+      }
+    ],
+    "list": [
+      {
+        "id": "vegan",
+        "label": "Vegan",
+        "group": "Plant-based",
+        "kind": "strict",
+        "forbid": [
+          "meat",
+          "fish",
+          "seafood",
+          "animal-tissue",
+          "insect",
+          "dairy",
+          "egg",
+          "honey",
+          "not-vegan"
+        ],
+        "check": [
+          "maybe-animal"
+        ]
+      },
+      {
+        "id": "vegetarian",
+        "label": "Vegetarian",
+        "group": "Plant-based",
+        "kind": "strict",
+        "forbid": [
+          "meat",
+          "fish",
+          "seafood",
+          "animal-tissue",
+          "insect",
+          "not-vegetarian"
+        ],
+        "check": [
+          "maybe-animal"
+        ]
+      },
+      {
+        "id": "pescatarian",
+        "label": "Pescatarian",
+        "group": "Plant-based",
+        "kind": "strict",
+        "forbid": [
+          "meat",
+          "animal-tissue"
+        ],
+        "check": [
+          "maybe-animal"
+        ]
+      },
+      {
+        "id": "wfpb",
+        "label": "Whole-food plant-based",
+        "group": "Plant-based",
+        "kind": "strict",
+        "forbid": [
+          "meat",
+          "fish",
+          "seafood",
+          "animal-tissue",
+          "insect",
+          "dairy",
+          "egg",
+          "honey",
+          "not-vegan"
+        ],
+        "check": [
+          "maybe-animal"
+        ],
+        "pattern": {
+          "avoid": {
+            "upf-marker": 1,
+            "additive": 0.6,
+            "refined-grain": 0.6,
+            "refined-starch": 0.8,
+            "added-sugar": 0.8,
+            "sweetener": 1,
+            "seed-oil": 0.8
+          },
+          "favour": [
+            "vegetable",
+            "fruit",
+            "legume",
+            "whole-grain",
+            "nut"
+          ],
+          "max_ingredients": 8,
+          "use_nova": true
+        }
+      },
+      {
+        "id": "gluten-free",
+        "label": "Gluten-free",
+        "group": "Free-from",
+        "kind": "strict",
+        "forbid": [
+          "gluten"
+        ],
+        "check": [
+          "maybe-gluten"
+        ]
+      },
+      {
+        "id": "dairy-free",
+        "label": "Dairy-free",
+        "group": "Free-from",
+        "kind": "strict",
+        "forbid": [
+          "dairy"
+        ]
+      },
+      {
+        "id": "paleo",
+        "label": "Paleo",
+        "group": "Ancestral",
+        "kind": "strict",
+        "forbid": [
+          "grain",
+          "legume",
+          "dairy",
+          "refined-grain",
+          "refined-starch",
+          "seed-oil",
+          "sweetener",
+          {
+            "trait": "added-sugar",
+            "except": [
+              "honey"
+            ]
+          }
+        ],
+        "check": [
+          "upf-marker"
+        ]
+      },
+      {
+        "id": "whole30",
+        "label": "Whole30",
+        "group": "Ancestral",
+        "kind": "strict",
+        "forbid": [
+          "added-sugar",
+          "honey",
+          "sweetener",
+          "sugar-alcohol",
+          "alcohol",
+          "grain",
+          "legume",
+          "soy",
+          "peanut",
+          "dairy",
+          "refined-starch"
+        ],
+        "check": [
+          "upf-marker"
+        ]
+      },
+      {
+        "id": "keto",
+        "label": "Keto",
+        "group": "Low-carb",
+        "kind": "pattern",
+        "avoid": {
+          "added-sugar": 1,
+          "refined-grain": 1,
+          "refined-starch": 1,
+          "grain": 0.8,
+          "potato": 1,
+          "legume": 0.5,
+          "fruit": 0.4,
+          "sweetener": 0.2
+        },
+        "nutrition": [
+          {
+            "field": "net_carbs",
+            "label": "net carbs",
+            "good": 5,
+            "ok": 10
+          }
+        ]
+      },
+      {
+        "id": "low-carb",
+        "label": "Low-carb",
+        "group": "Low-carb",
+        "kind": "pattern",
+        "avoid": {
+          "added-sugar": 0.8,
+          "refined-grain": 0.8,
+          "refined-starch": 0.8,
+          "potato": 0.6
+        },
+        "nutrition": [
+          {
+            "field": "net_carbs",
+            "label": "net carbs",
+            "good": 10,
+            "ok": 20
+          }
+        ]
+      },
+      {
+        "id": "mediterranean",
+        "label": "Mediterranean",
+        "group": "Heart-healthy",
+        "kind": "pattern",
+        "avoid": {
+          "red-meat": 0.6,
+          "added-sugar": 0.8,
+          "refined-grain": 0.5,
+          "upf-marker": 0.5,
+          "seed-oil": 0.3
+        },
+        "favour": [
+          "olive-oil",
+          "vegetable",
+          "fruit",
+          "legume",
+          "whole-grain",
+          "fish",
+          "nut"
+        ],
+        "nutrition": [
+          {
+            "field": "saturated_fat",
+            "label": "saturated fat",
+            "good": 1.5,
+            "ok": 5
+          },
+          {
+            "field": "sugars",
+            "label": "sugars",
+            "good": 5,
+            "ok": 12.5
+          }
+        ]
+      },
+      {
+        "id": "dash",
+        "label": "DASH (low sodium)",
+        "group": "Heart-healthy",
+        "kind": "pattern",
+        "avoid": {
+          "added-sugar": 0.5,
+          "red-meat": 0.5
+        },
+        "favour": [
+          "vegetable",
+          "fruit",
+          "whole-grain",
+          "legume",
+          "nut"
+        ],
+        "nutrition": [
+          {
+            "field": "salt",
+            "label": "salt",
+            "good": 0.3,
+            "ok": 1.5
+          },
+          {
+            "field": "saturated_fat",
+            "label": "saturated fat",
+            "good": 1.5,
+            "ok": 5
+          }
+        ]
+      },
+      {
+        "id": "low-sugar",
+        "label": "Low sugar",
+        "group": "Other",
+        "kind": "pattern",
+        "avoid": {
+          "added-sugar": 0.6
+        },
+        "nutrition": [
+          {
+            "field": "sugars",
+            "label": "sugars",
+            "good": 5,
+            "ok": 22.5
+          }
+        ]
+      },
+      {
+        "id": "low-fat",
+        "label": "Low fat",
+        "group": "Other",
+        "kind": "pattern",
+        "avoid": {},
+        "nutrition": [
+          {
+            "field": "fat",
+            "label": "fat",
+            "good": 3,
+            "ok": 17.5
+          }
+        ]
+      },
+      {
+        "id": "high-protein",
+        "label": "High protein",
+        "group": "Other",
+        "kind": "pattern",
+        "avoid": {
+          "added-sugar": 0.3
+        },
+        "nutrition": [
+          {
+            "field": "protein",
+            "label": "protein",
+            "good": 12,
+            "ok": 6,
+            "higher_is_better": true
+          }
+        ]
+      },
+      {
+        "id": "whole-food",
+        "label": "Whole food / minimally processed",
+        "group": "Whole food",
+        "kind": "pattern",
+        "avoid": {
+          "upf-marker": 1,
+          "additive": 0.6,
+          "refined-grain": 0.6,
+          "refined-starch": 0.8,
+          "added-sugar": 0.8,
+          "sweetener": 1,
+          "seed-oil": 0.4
+        },
+        "favour": [
+          "vegetable",
+          "fruit",
+          "legume",
+          "whole-grain",
+          "nut",
+          "fish",
+          "egg"
+        ],
+        "max_ingredients": 8,
+        "use_nova": true
+      }
+    ]
   }
 }

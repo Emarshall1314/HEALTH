@@ -3,15 +3,18 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { getPrefs, ingredientStore, setAvoid } from '../src/data/db';
 import { activeRubric } from '../src/data/rubricStore';
 import { bumpDataVersion, useDataVersion } from '../src/state/dataVersion';
 import { scoreIngredient } from '../src/engine/scoreIngredient';
 import type { IngredientScore, ScoreStep, UseType } from '../src/engine/types';
-import { ConfidenceMeter, scoreColor, Section, SourceLink } from '../src/ui/bits';
-import { colors } from '../src/ui/theme';
+import { AboutView } from '../src/ui/AboutView';
+import { ConfidenceMeter, scoreColor, SourceLink } from '../src/ui/bits';
+import { Card, Notice, Pill, Screen, SectionTitle } from '../src/ui/kit';
+import { useAbout } from '../src/ui/useAbout';
+import { colors, displayName, radius, space, type } from '../src/ui/theme';
 
 const EVIDENCE: Record<string, string> = {
   robust: 'Robust: many studies and regulatory reviews.',
@@ -49,6 +52,7 @@ export default function IngredientDetail() {
   const rubric = useMemo(() => activeRubric(db), [db, dataVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const ing = store.getIngredient(id);
   const [route, setRoute] = useState<UseType>(use ?? (ing?.domains === 'food' ? 'ingested' : 'leave-on'));
+  const { about, loading: aboutLoading } = useAbout(ing as never);
 
   const scores = useMemo(() => {
     if (!ing) return {} as Record<UseType, IngredientScore>;
@@ -56,7 +60,7 @@ export default function IngredientDetail() {
     return Object.fromEntries(ROUTES.map((r) => [r.use, scoreIngredient(ing, store, { useType: r.use, homeMarket: prefs.homeMarket, today }, rubric)])) as Record<UseType, IngredientScore>;
   }, [ing, store, prefs, rubric]);
 
-  if (!ing) return <View style={styles.page}><Text style={styles.muted}>Not in the database.</Text></View>;
+  if (!ing) return <Screen><Text style={type.body}>Not in the database.</Text></Screen>;
   const cur = scores[route];
   const avoided = prefs.avoid.includes(ing.id);
   const markets = store.marketStatusFor(ing.id);
@@ -64,120 +68,112 @@ export default function IngredientDetail() {
   const relevantRoutes = ROUTES.filter((r) => ing.domains === 'both' || (ing.domains === 'food' ? r.use === 'ingested' : r.use !== 'ingested'));
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{ing.canonical_name}</Text>
-      {!!ids && <Text style={styles.muted}>{ids}</Text>}
-      <Text style={styles.muted}>{ing.category}</Text>
-      <Pressable
-        onPress={() => { setAvoid(db, avoided ? prefs.avoid.filter((a) => a !== ing.id) : [...prefs.avoid, ing.id]); bumpDataVersion(); }}
-        style={[styles.avoidBtn, avoided && styles.avoidOn]} accessibilityRole="switch" accessibilityState={{ checked: avoided }}
-      >
-        <Text style={[styles.avoidText, avoided && styles.avoidTextOn]}>{avoided ? '✓ On your avoid list (tap to remove)' : 'Add to my avoid list'}</Text>
-      </Pressable>
-      <Text style={[styles.badge, ing.origin === 'LLM' && styles.badgeAi]}>
-        {ing.status === 'curated' ? 'Reviewed entry' : ing.origin === 'LLM' ? 'AI-assessed, unreviewed' : 'Unreviewed entry (from public databases)'}
-      </Text>
+    <Screen>
+      <View style={{ gap: 4 }}>
+        <Text style={type.title}>{displayName(ing.canonical_name)}</Text>
+        {!!ids && <Text style={type.small}>{ids}</Text>}
+        <Text style={type.small}>{ing.category} · {ing.status === 'curated' ? 'reviewed entry' : ing.origin === 'LLM' ? 'AI-assessed' : 'from public databases'}</Text>
+      </View>
+      <View style={{ flexDirection: 'row' }}>
+        <Pill tone="danger" icon={avoided ? 'checkmark' : 'add'} selected={avoided} label={avoided ? 'On your avoid list' : 'Add to my avoid list'}
+          onPress={() => { setAvoid(db, avoided ? prefs.avoid.filter((a) => a !== ing.id) : [...prefs.avoid, ing.id]); bumpDataVersion(); }} />
+      </View>
 
       {ing.undisclosed_mixture ? (
-        <Text style={styles.body}>
-          This is a label term for an undisclosed mixture: {"the actual ingredients aren't listed, so it gets a fixed middle score with low confidence. It's shown as unknown, not as a problem."}
-        </Text>
+        <Notice tone="info">{"A label term for an undisclosed mixture: the actual ingredients aren't listed, so it gets a fixed middle score with low confidence. It's shown as unknown, not as a problem."}</Notice>
       ) : (
-        <Text style={styles.body}>{ing.summary ?? 'No plain-language summary yet.'}</Text>
+        <View style={{ gap: space.sm }}>
+          <SectionTitle>About</SectionTitle>
+          <AboutView about={about} loading={aboutLoading} />
+        </View>
       )}
 
-      <View style={styles.routes}>
-        {relevantRoutes.map((r) => (
-          <Pressable key={r.use} onPress={() => setRoute(r.use)} style={[styles.routeCard, route === r.use && styles.routeOn]} accessibilityRole="tab" accessibilityState={{ selected: route === r.use }}>
-            <Text style={styles.routeLabel}>{r.label}</Text>
-            <Text style={[styles.routeScore, { color: scoreColor(scores[r.use].score) }]}>{Math.round(scores[r.use].score)}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <ConfidenceMeter value={cur.confidence} />
-
-      <Section title={`How the "${ROUTES.find((r) => r.use === route)!.label}" score was calculated`}>
-        {cur.steps.map((s, i) => {
-          const t = stepText(s);
-          return (
-            <View key={i} style={[styles.step, s.counted === false && styles.notCounted]}>
-              <View style={styles.stepHead}>
-                <Text style={styles.stepLeft}>{t.left}</Text>
-                <Text style={styles.stepRight}>{t.right}</Text>
-              </View>
-              <SourceLink url={s.source_url} asOf={s.as_of} />
-            </View>
-          );
-        })}
-        <View style={styles.stepHead}>
-          <Text style={[styles.stepLeft, styles.bold]}>Score (0 to 100, higher is better)</Text>
-          <Text style={[styles.stepRight, styles.bold]}>{Math.round(cur.score)}</Text>
+      <View style={{ gap: space.sm }}>
+        <SectionTitle>Score</SectionTitle>
+        <View style={styles.routes}>
+          {relevantRoutes.map((r) => (
+            <Pressable key={r.use} onPress={() => setRoute(r.use)} style={[styles.routeCard, route === r.use && styles.routeOn]} accessibilityRole="tab" accessibilityState={{ selected: route === r.use }}>
+              <Text style={[type.small, { textAlign: 'center' }]}>{r.label}</Text>
+              <Text style={[styles.routeScore, { color: scoreColor(scores[r.use].score) }]}>{Math.round(scores[r.use].score)}</Text>
+            </Pressable>
+          ))}
         </View>
-        <Text style={styles.small}>
-          A flag only counts for the route it was found for. Within one health concern only the largest penalty counts; different concerns add up.
-          {route === 'rinse-off' ? ' Rinse-off products halve skin penalties, except bans and allergens.' : ''} Rules: rubric {rubric.version}.
-        </Text>
-      </Section>
+        <ConfidenceMeter value={cur.confidence} />
+      </View>
+
+      <View style={{ gap: space.sm }}>
+        <SectionTitle>{`How the "${ROUTES.find((r) => r.use === route)!.label}" score was calculated`}</SectionTitle>
+        <Card>
+          {cur.steps.map((s, i) => {
+            const t = stepText(s);
+            return (
+              <View key={i} style={[styles.step, s.counted === false && { opacity: 0.55 }]}>
+                <View style={styles.stepHead}>
+                  <Text style={[type.body, { flex: 1 }]}>{t.left}</Text>
+                  <Text style={[type.body, { fontWeight: '700' }]}>{t.right}</Text>
+                </View>
+                <SourceLink url={s.source_url} asOf={s.as_of} />
+              </View>
+            );
+          })}
+          <View style={[styles.stepHead, styles.total]}>
+            <Text style={[type.h, { flex: 1 }]}>Score (0 to 100, higher is better)</Text>
+            <Text style={type.h}>{Math.round(cur.score)}</Text>
+          </View>
+          <Text style={type.small}>
+            {`A flag only counts for the route it was found for. Within one health concern only the largest penalty counts; different concerns add up.${route === 'rinse-off' ? ' Rinse-off products halve skin penalties, except bans and allergens.' : ''} Rules: rubric ${rubric.version}.`}
+          </Text>
+        </Card>
+      </View>
 
       {cur.concerns.length > 0 && (
-        <Section title="What the flags mean">
-          {cur.concerns.map((c, i) => (
-            <View key={i} style={styles.step}>
-              <Text style={styles.bold}>{c.label}</Text>
-              {c.meaning && <Text style={styles.body}>{c.meaning}</Text>}
-            </View>
-          ))}
-          <Text style={styles.small}>
-            Hazard is not risk. A listing says a substance can cause harm at some exposure. {"It doesn't say it does at the amount in this product."} Labels rarely give amounts; position in the list is a rough stand-in.
-          </Text>
-        </Section>
+        <View style={{ gap: space.sm }}>
+          <SectionTitle>What the flags mean</SectionTitle>
+          <Card>
+            {cur.concerns.map((c, i) => (
+              <View key={i} style={{ gap: 2 }}>
+                <Text style={type.h}>{c.label}</Text>
+                {c.meaning && <Text style={type.body}>{c.meaning}</Text>}
+              </View>
+            ))}
+            <Text style={type.small}>{"Hazard is not risk. A listing says a substance can cause harm at some exposure, not that it does at the amount in this product. Labels rarely give amounts; position in the list is a rough stand-in."}</Text>
+          </Card>
+        </View>
       )}
 
       {markets.length > 0 && (
-        <Section title="Status by market">
-          {markets.map((m, i) => (
-            <View key={i} style={styles.step}>
-              <Text style={styles.body}>
-                <Text style={styles.bold}>{m.market}</Text> · {m.use === 'any' ? 'all uses' : m.use} · {m.status}{m.effective_date ? ` (from ${m.effective_date})` : ''}
-              </Text>
-              <Text style={styles.small}>{m.reason}</Text>
-              <SourceLink url={m.source_url} asOf={m.as_of} />
-            </View>
-          ))}
-        </Section>
+        <View style={{ gap: space.sm }}>
+          <SectionTitle>Status by market</SectionTitle>
+          <Card>
+            {markets.map((m, i) => (
+              <View key={i} style={styles.step}>
+                <Text style={type.body}><Text style={{ fontWeight: '700' }}>{m.market}</Text> · {m.use === 'any' ? 'all uses' : m.use} · {m.status}{m.effective_date ? ` (from ${m.effective_date})` : ''}</Text>
+                <Text style={type.small}>{m.reason}</Text>
+                <SourceLink url={m.source_url} asOf={m.as_of} />
+              </View>
+            ))}
+          </Card>
+        </View>
       )}
 
-      <Section title="Evidence">
-        <Text style={styles.body}>{EVIDENCE[ing.evidence_level]}</Text>
-        <Text style={styles.body}>{HISTORY[ing.history_of_use]}</Text>
-        {ing.status !== 'curated' && <Text style={styles.small}>Unreviewed entries count at 80% confidence.</Text>}
-      </Section>
-    </ScrollView>
+      <View style={{ gap: space.sm }}>
+        <SectionTitle>Evidence</SectionTitle>
+        <Card>
+          <Text style={type.body}>{EVIDENCE[ing.evidence_level]}</Text>
+          <Text style={type.body}>{HISTORY[ing.history_of_use]}</Text>
+          {ing.status !== 'curated' && <Text style={type.small}>Unreviewed entries count at 80% confidence.</Text>}
+        </Card>
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, gap: 14, paddingBottom: 40 },
-  title: { fontSize: 22, fontWeight: '700', color: colors.text },
-  muted: { color: colors.muted },
-  small: { color: colors.muted, fontSize: 13, lineHeight: 18 },
-  body: { color: colors.text, lineHeight: 21 },
-  bold: { fontWeight: '700', color: colors.text },
-  avoidBtn: { alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.line, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.card },
-  avoidOn: { borderColor: colors.danger, backgroundColor: '#FDECEA' },
-  avoidText: { color: colors.text },
-  avoidTextOn: { color: colors.danger, fontWeight: '700' },
-  badge: { alignSelf: 'flex-start', backgroundColor: colors.line, color: colors.text, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, fontSize: 12, overflow: 'hidden' },
-  badgeAi: { backgroundColor: '#EDE7F6' },
-  routes: { flexDirection: 'row', gap: 8 },
-  routeCard: { flex: 1, alignItems: 'center', padding: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
-  routeOn: { borderColor: colors.accent, borderWidth: 2 },
-  routeLabel: { color: colors.muted, fontSize: 12, textAlign: 'center' },
+  routes: { flexDirection: 'row', gap: space.sm },
+  routeCard: { flex: 1, alignItems: 'center', padding: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  routeOn: { borderColor: colors.primary, borderWidth: 2 },
   routeScore: { fontSize: 28, fontWeight: '800' },
-  step: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 10, gap: 4 },
-  notCounted: { opacity: 0.6 },
-  stepHead: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
-  stepLeft: { flex: 1, color: colors.text },
-  stepRight: { fontWeight: '700', color: colors.text },
+  step: { gap: 2, paddingVertical: 4 },
+  stepHead: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
+  total: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: space.sm },
 });

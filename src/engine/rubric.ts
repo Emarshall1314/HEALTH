@@ -36,7 +36,10 @@ export interface Rubric {
   severity_caps: Partial<Record<Severity, number>>;
   rinse_off: { topical_penalty_multiplier: number; severity_steps_down: number };
   product: { position_weight: 'inverse_sqrt'; incomplete_below_matched_share: number; top_concerns: number };
-  matching: { fuzzy_threshold: number; fuzzy_candidate_floor: number };
+  matching: {
+    fuzzy_threshold: number; fuzzy_candidate_floor: number;
+    spell_min_word_length: number; spell_long_word_length: number; spell_max_edits_short: number; spell_max_edits_long: number;
+  };
   nutrition: {
     grade_ranges: Record<string, [number, number]>;
     points_bounds: Record<string, Record<string, [number, number]>>;

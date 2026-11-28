@@ -27,6 +27,8 @@ export interface Ingredient {
   origin: Origin;
   /** Label conventions like "fragrance" / "natural flavors": contents unknown. */
   undisclosed_mixture?: boolean;
+  /** Dietary traits ("dairy", "gluten", ...) from the taxonomy; see traits.ts. */
+  traits?: string[];
   rubric_version?: string;
   last_reviewed?: string;
 }
@@ -70,6 +72,8 @@ export interface IngredientStore {
   findByCas(cas: string): Ingredient | undefined;
   /** Candidate synonyms for fuzzy matching (SQLite narrows via FTS5 trigram first). */
   fuzzyCandidates(normalized: string): Synonym[];
+  /** Every word that appears in any known name, for spelling correction. */
+  vocabulary(): Set<string>;
   flagsFor(ingredientId: string): Flag[];
   marketStatusFor(ingredientId: string): MarketStatus[];
 }
@@ -96,8 +100,8 @@ export interface ParseResult {
 
 // ---------- matching ----------
 
-/** 'variant' = exact match after dropping plurals, preparation words or slash alternatives (tier 1). */
-export type MatchMethod = 'exact' | 'e-number' | 'ci-number' | 'cas' | 'variant' | 'fuzzy';
+/** 'variant' = exact match after dropping plurals, form words or slash alternatives; 'corrected' = after fixing OCR slips or spelling (tier 1). */
+export type MatchMethod = 'exact' | 'e-number' | 'ci-number' | 'cas' | 'variant' | 'corrected' | 'fuzzy';
 
 export interface MatchResult {
   item: ParsedItem;

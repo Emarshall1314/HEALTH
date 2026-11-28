@@ -1,16 +1,19 @@
-// Crop the still photo to the ingredient list (or nutrition panel), then run on-device OCR.
-import { recognizeText } from '@infinitered/react-native-mlkit-text-recognition';
+// The photo with a box around the ingredient list (or nutrition table), found automatically from
+// on-device OCR of the whole photo. Drag the box or its corners if it's off, then use the text inside.
+import { recognizeText, type Text as OcrText } from '@infinitered/react-native-mlkit-text-recognition';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, PanResponder, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
+import { findRegion, textInBox, type Box } from '../src/scan/findRegion';
 import { updateDraft } from '../src/state/draft';
 import { Button } from '../src/ui/Button';
-import { colors } from '../src/ui/theme';
+import { Ionicons } from '../src/ui/kit';
+import { colors, radius, space, type } from '../src/ui/theme';
 
-const HANDLE = 36;
-const MIN = 60;
+const HANDLE = 34;
+const MIN = 50;
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Fit = { scale: number; dw: number; dh: number; ox: number; oy: number };
@@ -20,22 +23,41 @@ function clamp(r: Rect, f: Fit): Rect {
   const y = Math.max(f.oy, Math.min(r.y, f.oy + f.dh - MIN));
   return { x, y, w: Math.max(MIN, Math.min(r.w, f.ox + f.dw - x)), h: Math.max(MIN, Math.min(r.h, f.oy + f.dh - y)) };
 }
+const toView = (b: Box, f: Fit): Rect => ({ x: f.ox + b.left * f.scale, y: f.oy + b.top * f.scale, w: (b.right - b.left) * f.scale, h: (b.bottom - b.top) * f.scale });
+const toImage = (r: Rect, f: Fit): Box => ({ left: (r.x - f.ox) / f.scale, top: (r.y - f.oy) / f.scale, right: (r.x + r.w - f.ox) / f.scale, bottom: (r.y + r.h - f.oy) / f.scale });
 
 export default function Crop() {
   const { uri, w, h, purpose } = useLocalSearchParams<{ uri: string; w: string; h: string; purpose: 'label' | 'nutrition' }>();
-  const imgW = Number(w);
-  const imgH = Number(h);
-  // The crop box and the area the photo occupies on screen ("contain" fit), kept together so the
-  // gesture handlers can clamp with functional updates and need no refs.
+  const imgW = Number(w), imgH = Number(h);
   const [st, setSt] = useState<{ r: Rect; f: Fit } | null>(null);
-  const [status, setStatus] = useState<'idle' | 'reading' | 'error'>('idle');
+  const [ocr, setOcr] = useState<OcrText | null>(null);
+  const [detect, setDetect] = useState<'reading' | 'found' | 'not-found' | 'failed'>('reading');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  // Read the whole photo once, on the phone, and look for the list.
+  useEffect(() => {
+    let alive = true;
+    recognizeText(uri)
+      .then((res) => { if (alive) setOcr(res); })
+      .catch(() => { if (alive) setDetect('failed'); });
+    return () => { alive = false; };
+  }, [uri]);
+
+  // Once both the OCR and the on-screen size are known, put the box around what was found.
+  useEffect(() => {
+    if (!ocr || !st || detect !== 'reading') return;
+    const blocks = ocr.blocks.map((b) => ({ text: b.text, frame: b.frame }));
+    const region = findRegion(blocks, imgW, imgH, purpose);
+    setDetect(region ? 'found' : 'not-found'); // eslint-disable-line react-hooks/set-state-in-effect
+    if (region) setSt((cur) => (cur ? { f: cur.f, r: clamp(toView(region, cur.f), cur.f) } : cur));
+  }, [ocr, st, detect, imgW, imgH, purpose]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     const scale = Math.min(width / imgW, height / imgH);
     const f = { scale, dw: imgW * scale, dh: imgH * scale, ox: (width - imgW * scale) / 2, oy: (height - imgH * scale) / 2 };
-    setSt({ f, r: { x: f.ox + f.dw * 0.08, y: f.oy + f.dh * 0.2, w: f.dw * 0.84, h: f.dh * 0.6 } });
+    setSt((cur) => cur ? { f, r: clamp(toView(toImage(cur.r, cur.f), f), f) } : { f, r: { x: f.ox + f.dw * 0.08, y: f.oy + f.dh * 0.2, w: f.dw * 0.84, h: f.dh * 0.6 } });
   };
 
   const [responders] = useState(() => {
@@ -56,68 +78,74 @@ export default function Crop() {
     return { move: make('move'), tl: make('tl'), br: make('br') };
   });
 
-  const rect = st?.r;
-  const fit = st?.f;
-
-  const read = async () => {
-    if (!rect || !fit) return;
-    setStatus('reading');
+  const use = async () => {
+    if (!st) return;
+    setBusy(true);
+    setError('');
     try {
-      const crop = {
-        originX: Math.max(0, Math.round((rect.x - fit.ox) / fit.scale)),
-        originY: Math.max(0, Math.round((rect.y - fit.oy) / fit.scale)),
-        width: Math.round(rect.w / fit.scale),
-        height: Math.round(rect.h / fit.scale),
-      };
-      crop.width = Math.min(crop.width, imgW - crop.originX);
-      crop.height = Math.min(crop.height, imgH - crop.originY);
-      const ref = await ImageManipulator.manipulate(uri).crop(crop).renderAsync();
-      const saved = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.95 });
-      const result = await recognizeText(saved.uri); // on-device ML Kit, works offline
-      if (!result.text.trim()) throw new Error('No text found. Try again closer, flatter and with more light.');
+      const box = toImage(st.r, st.f);
+      let text = ocr ? textInBox(ocr.blocks.flatMap((b) => b.lines.map((l) => ({ text: l.text, frame: l.frame }))), box) : '';
+      if (!text.trim()) {
+        // No whole-photo read (or nothing inside the box): crop and read just the box.
+        const crop = { originX: Math.max(0, Math.round(box.left)), originY: Math.max(0, Math.round(box.top)), width: Math.round(box.right - box.left), height: Math.round(box.bottom - box.top) };
+        crop.width = Math.min(crop.width, imgW - crop.originX);
+        crop.height = Math.min(crop.height, imgH - crop.originY);
+        const ref = await ImageManipulator.manipulate(uri).crop(crop).renderAsync();
+        const saved = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.95 });
+        text = (await recognizeText(saved.uri)).text;
+      }
+      if (!text.trim()) throw new Error('No text found in the box. Try again closer, flatter, with more light.');
       if (purpose === 'nutrition') {
-        updateDraft({ nutritionOcr: result.text });
+        updateDraft({ nutritionOcr: text });
         router.replace('/nutrition');
       } else {
-        updateDraft({ text: result.text, photoUri: saved.uri, method: 'label photo' });
+        updateDraft({ text, photoUri: uri, method: 'label photo' });
         router.replace('/review');
       }
     } catch (e) {
       setError((e as Error).message);
-      setStatus('error');
+    } finally {
+      setBusy(false);
     }
   };
+
+  const status = detect === 'reading' ? { icon: null, text: 'Reading the label…' }
+    : detect === 'found' ? { icon: 'checkmark-circle' as const, text: purpose === 'nutrition' ? 'Found the nutrition table. Adjust the box if needed.' : 'Found the ingredient list. Adjust the box if needed.' }
+    : { icon: 'scan-outline' as const, text: purpose === 'nutrition' ? 'Drag the box around the nutrition table.' : 'Drag the box around the ingredient list.' };
 
   return (
     <View style={styles.page}>
       <View style={styles.stage} onLayout={onLayout}>
         <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="contain" />
-        {rect && (
+        {st && (
           <>
-            <View {...responders.move.panHandlers} style={[styles.rect, { left: rect.x, top: rect.y, width: rect.w, height: rect.h }]} />
-            <View {...responders.tl.panHandlers} style={[styles.handle, { left: rect.x - HANDLE / 2, top: rect.y - HANDLE / 2 }]} />
-            <View {...responders.br.panHandlers} style={[styles.handle, { left: rect.x + rect.w - HANDLE / 2, top: rect.y + rect.h - HANDLE / 2 }]} />
+            <View {...responders.move.panHandlers} style={[styles.rect, { left: st.r.x, top: st.r.y, width: st.r.w, height: st.r.h }]} />
+            <View {...responders.tl.panHandlers} style={[styles.handle, { left: st.r.x - HANDLE / 2, top: st.r.y - HANDLE / 2 }]} />
+            <View {...responders.br.panHandlers} style={[styles.handle, { left: st.r.x + st.r.w - HANDLE / 2, top: st.r.y + st.r.h - HANDLE / 2 }]} />
           </>
         )}
       </View>
-      <View style={styles.controls}>
-        <Text style={styles.muted}>
-          {purpose === 'nutrition' ? 'Drag the box around the nutrition table.' : 'Drag the box around the ingredient list only. On labels in several languages, pick one.'}
-        </Text>
-        {status === 'error' && <Text style={styles.error}>{error}</Text>}
-        {status === 'reading' ? <ActivityIndicator /> : <Button label="Read text" onPress={read} />}
-        <Button label="Retake" kind="secondary" onPress={() => router.back()} />
+      <View style={styles.panel}>
+        <View style={styles.status}>
+          {status.icon ? <Ionicons name={status.icon} size={18} color={detect === 'found' ? colors.band.great : colors.muted} /> : <ActivityIndicator size="small" />}
+          <Text style={type.small}>{status.text}</Text>
+        </View>
+        {!!error && <Text style={[type.small, { color: colors.danger }]}>{error}</Text>}
+        <View style={styles.buttons}>
+          <View style={{ flex: 1 }}><Button label="Retake" kind="secondary" icon="camera" onPress={() => router.back()} /></View>
+          <View style={{ flex: 2 }}><Button label={busy ? 'Reading…' : 'Use this text'} icon="checkmark" disabled={busy || !st} onPress={use} /></View>
+        </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#000' },
+  page: { flex: 1, backgroundColor: '#111' },
   stage: { flex: 1 },
-  rect: { position: 'absolute', borderWidth: 2, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,0.08)' },
-  handle: { position: 'absolute', width: HANDLE, height: HANDLE, borderRadius: HANDLE / 2, backgroundColor: '#fff', borderWidth: 3, borderColor: colors.accent },
-  controls: { padding: 16, gap: 10, backgroundColor: colors.bg },
-  muted: { color: colors.muted },
-  error: { color: colors.danger },
+  rect: { position: 'absolute', borderWidth: 2.5, borderColor: '#fff', borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.10)' },
+  handle: { position: 'absolute', width: HANDLE, height: HANDLE, borderRadius: HANDLE / 2, backgroundColor: '#fff', borderWidth: 3, borderColor: colors.primary },
+  panel: { padding: space.lg, gap: space.md, backgroundColor: colors.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
+  status: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  buttons: { flexDirection: 'row', gap: space.md },
 });

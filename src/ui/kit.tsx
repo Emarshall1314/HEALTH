@@ -1,0 +1,125 @@
+// Shared building blocks so every screen looks the same.
+import { Ionicons } from '@expo/vector-icons';
+import type { ComponentProps, ReactNode } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { colors, radius, space, type } from './theme';
+
+export type IconName = ComponentProps<typeof Ionicons>['name'];
+export { Ionicons };
+
+export function Screen({ children, padded = true }: { children: ReactNode; padded?: boolean }) {
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={[padded && { padding: space.lg, gap: space.lg, paddingBottom: 48 }]} keyboardShouldPersistTaps="handled">
+      {children}
+    </ScrollView>
+  );
+}
+
+export function Card({ children, style, onPress, tone }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; tone?: 'danger' | 'warn' | 'ok' | 'primary' }) {
+  const toneStyle = tone === 'danger' ? s.dangerCard : tone === 'warn' ? s.warnCard : tone === 'ok' ? s.okCard : tone === 'primary' ? s.primaryCard : null;
+  const body = <View style={[s.card, toneStyle, style]}>{children}</View>;
+  return onPress ? <Pressable onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.7 }}>{body}</Pressable> : body;
+}
+
+export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  return (
+    <View style={s.sectionTitle}>
+      <Text style={type.label}>{children}</Text>
+      {right}
+    </View>
+  );
+}
+
+export function Pill({ label, selected, onPress, tone, icon }: { label: string; selected?: boolean; onPress?: () => void; tone?: 'danger'; icon?: IconName }) {
+  const on = selected && (tone === 'danger' ? s.pillDanger : s.pillOn);
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={[s.pill, on]} accessibilityRole={onPress ? 'button' : undefined} accessibilityState={{ selected: !!selected }}>
+      {icon && <Ionicons name={icon} size={14} color={selected ? (tone === 'danger' ? colors.danger : colors.primary) : colors.muted} />}
+      <Text style={[s.pillText, selected && { color: tone === 'danger' ? colors.danger : colors.primary, fontWeight: '600' }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Segmented<T extends string>({ value, options, onChange }: { value: T | null; options: { value: T; label: string; icon?: IconName }[]; onChange: (v: T) => void }) {
+  return (
+    <View style={s.segmented}>
+      {options.map((o) => (
+        <Pressable key={o.value} onPress={() => onChange(o.value)} style={[s.segment, value === o.value && s.segmentOn]} accessibilityRole="tab" accessibilityState={{ selected: value === o.value }}>
+          {o.icon && <Ionicons name={o.icon} size={16} color={value === o.value ? colors.text : colors.muted} />}
+          <Text style={[s.segmentText, value === o.value && s.segmentTextOn]}>{o.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** A coloured ring with the number in the middle. */
+export function ScoreRing({ score, color, size = 96, label }: { score: number | null; color: string; size?: number; label?: string }) {
+  return (
+    <View style={[s.ring, { width: size, height: size, borderRadius: size / 2, borderColor: color }]} accessibilityLabel={`${label ?? 'Score'} ${score ?? 'unknown'}`}>
+      <Text style={{ fontSize: size * 0.36, fontWeight: '800', color }}>{score ?? '?'}</Text>
+    </View>
+  );
+}
+
+export function Row({ icon, title, subtitle, right, onPress }: { icon?: IconName; title: string; subtitle?: string; right?: ReactNode; onPress?: () => void }) {
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]}>
+      {icon && <Ionicons name={icon} size={20} color={colors.primary} />}
+      <View style={{ flex: 1 }}>
+        <Text style={type.body}>{title}</Text>
+        {subtitle && <Text style={type.small}>{subtitle}</Text>}
+      </View>
+      {right ?? (onPress && <Ionicons name="chevron-forward" size={18} color={colors.faint} />)}
+    </Pressable>
+  );
+}
+
+export function Notice({ tone, icon, children }: { tone: 'danger' | 'warn' | 'info'; icon?: IconName; children: ReactNode }) {
+  const c = tone === 'danger' ? colors.danger : tone === 'warn' ? colors.warn : colors.primary;
+  const bg = tone === 'danger' ? colors.dangerSoft : tone === 'warn' ? colors.warnSoft : colors.primarySoft;
+  return (
+    <View style={[s.notice, { backgroundColor: bg }]}>
+      <Ionicons name={icon ?? (tone === 'info' ? 'information-circle' : 'alert-circle')} size={18} color={c} />
+      <Text style={[type.body, { color: c, flex: 1 }]}>{children}</Text>
+    </View>
+  );
+}
+
+/** Bottom sheet for quick details. */
+export function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={s.backdrop} onPress={onClose} accessibilityLabel="Close" />
+      <View style={s.sheet}>
+        <View style={s.grabber} />
+        <ScrollView contentContainerStyle={{ gap: space.md, paddingBottom: space.xl }}>{children}</ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+const s = StyleSheet.create({
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, gap: space.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  dangerCard: { backgroundColor: colors.dangerSoft, borderColor: '#F1C7C2' },
+  warnCard: { backgroundColor: colors.warnSoft, borderColor: '#F2D9AE' },
+  okCard: { backgroundColor: colors.okSoft, borderColor: '#C9E3CB' },
+  primaryCard: { backgroundColor: colors.primarySoft, borderColor: '#C9DBE7' },
+  sectionTitle: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: -space.sm },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  pillOn: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  pillDanger: { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
+  pillText: { fontSize: 14, color: colors.text },
+  segmented: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 3 },
+  segment: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingVertical: 9, borderRadius: radius.sm },
+  segmentOn: { backgroundColor: colors.surface, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  segmentText: { color: colors.muted, fontWeight: '600', fontSize: 14 },
+  segmentTextOn: { color: colors.text },
+  ring: { borderWidth: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
+  notice: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start', padding: space.md, borderRadius: radius.md },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
+  sheet: { maxHeight: '80%', backgroundColor: colors.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: space.lg, paddingTop: space.sm },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.line, marginBottom: space.md },
+});

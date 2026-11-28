@@ -1,10 +1,11 @@
-// Settings: home market and the AI provider (any provider; key kept in secure storage).
+// Settings: diets, things to always flag, where you live, the AI provider (any; key kept in secure storage), data.
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
-import { getPrefs, getSetting, setHomeMarket } from '../src/data/db';
+import { getDiets, getPrefs, getSetting, setDiets, setHomeMarket } from '../src/data/db';
+import { dietList } from '../src/engine/diet';
 import type { Market } from '../src/engine/types';
 import { exportTable } from '../src/data/exportCsv';
 import { activeRubric } from '../src/data/rubricStore';
@@ -18,8 +19,8 @@ import { validateEvidence } from '../src/lookup/llm/validate';
 import { bumpDataVersion } from '../src/state/dataVersion';
 import { Button } from '../src/ui/Button';
 import { AvoidSettings } from '../src/ui/AvoidSettings';
-import { Section } from '../src/ui/bits';
-import { colors } from '../src/ui/theme';
+import { Card, Pill, Row, Screen, SectionTitle } from '../src/ui/kit';
+import { colors, radius, space, type } from '../src/ui/theme';
 
 const MARKETS: [Market, string][] = [['CA', 'Canada'], ['US', 'United States'], ['US-CA', 'California'], ['EU', 'European Union'], ['UK', 'United Kingdom'], ['AU/NZ', 'Australia / New Zealand'], ['JP', 'Japan']];
 
@@ -35,6 +36,14 @@ export default function Settings() {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [updateStatus, setUpdateStatus] = useState('');
+  const [diets, setDietsState] = useState<string[]>(() => getDiets(db));
+  const toggleDiet = (id: string) => {
+    const next = diets.includes(id) ? diets.filter((d) => d !== id) : [...diets, id];
+    setDiets(db, next);
+    setDietsState(next);
+    bumpDataVersion();
+  };
+  const dietGroups = [...new Set(dietList().map((d) => d.group))];
 
   const checkNow = async () => {
     setUpdateStatus('…');
@@ -97,98 +106,102 @@ export default function Settings() {
   };
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Section title="Where you live">
-        <Text style={styles.small}>Bans here count as critical; bans elsewhere are heavy downgrades and shown as notes.</Text>
-        <View style={styles.chips}>
-          {MARKETS.map(([m, label]) => (
-            <Pressable key={m} onPress={() => { setHomeMarket(db, m); setMarket(m); bumpDataVersion(); }} style={[styles.chip, market === m && styles.chipOn]}>
-              <Text style={[styles.chipText, market === m && styles.chipTextOn]}>{label}</Text>
-            </Pressable>
+    <Screen>
+      <View style={{ gap: space.sm }}>
+        <SectionTitle>Your diet</SectionTitle>
+        <Card>
+          <Text style={type.small}>Pick any that you follow. Every food then shows how well it fits.</Text>
+          {dietGroups.map((g) => (
+            <View key={g} style={{ gap: 6 }}>
+              <Text style={[type.small, { fontWeight: '600', color: colors.text }]}>{g}</Text>
+              <View style={styles.pills}>
+                {dietList().filter((d) => d.group === g).map((d) => <Pill key={d.id} label={d.label} selected={diets.includes(d.id)} onPress={() => toggleDiet(d.id)} />)}
+              </View>
+            </View>
           ))}
-        </View>
-      </Section>
-
-      <Section title="AI for unknown ingredients">
-        <Text style={styles.small}>
-          {`When an ingredient isn't in the database, the app first looks it up in public databases. If you add an AI, it then gathers evidence with sources. The AI never sets scores: the app's fixed rules do. Only flags citing a reputable source it actually read are kept, and answers are reused for ${AI_REFRESH_DAYS} days before being checked again. You pay your AI provider for each lookup.`}
-        </Text>
-        <View style={styles.row}>
-          <Text style={styles.body}>Use AI</Text>
-          <Switch value={enabled} onValueChange={setEnabled} />
-        </View>
-        <Text style={styles.label}>Provider</Text>
-        <View style={styles.chips}>
-          {(Object.keys(PROVIDERS) as ProviderId[]).map((id) => (
-            <Pressable key={id} onPress={() => load(id)} style={[styles.chip, provider === id && styles.chipOn]}>
-              <Text style={[styles.chipText, provider === id && styles.chipTextOn]}>{PROVIDERS[id].label}</Text>
-            </Pressable>
-          ))}
-        </View>
-        {!p.searches && (
-          <Text style={styles.note}>{"This kind of service usually can't search the web, so the app gives it reference pages it looked up itself, and it may only cite those."}</Text>
-        )}
-        <Text style={styles.label}>Model</Text>
-        <TextInput style={styles.input} value={model} onChangeText={setModel} placeholder={p.modelHint} placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} />
-        {provider === 'openai-compatible' && (
-          <>
-            <Text style={styles.label}>Base URL</Text>
-            <TextInput style={styles.input} value={baseUrl} onChangeText={setBaseUrl} placeholder="e.g. https://openrouter.ai/api/v1" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-          </>
-        )}
-        <Text style={styles.label}>API key{needsKey ? '' : ' (if your service needs one)'}</Text>
-        <TextInput style={styles.input} value={apiKey} onChangeText={setApiKey} placeholder={hasKey ? 'Saved. Type to replace it.' : 'Paste your key'} placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} secureTextEntry />
-        <Text style={styles.small}>{"Stored in your phone's secure storage, sent only to the provider you chose."}</Text>
-        <View style={styles.buttons}>
-          <View style={styles.flex}><Button label="Save" onPress={save} /></View>
-          <View style={styles.flex}><Button label={busy ? 'Testing…' : 'Test'} kind="secondary" onPress={test} disabled={busy} /></View>
-        </View>
-        {busy && <ActivityIndicator />}
-        {!!status && <Text style={styles.status}>{status}</Text>}
-        {hasKey && <Button label="Forget this provider's key" kind="secondary" onPress={async () => { await forgetKey(provider); setHasKey(false); setStatus('Key removed.'); }} />}
-      </Section>
+        </Card>
+      </View>
 
       <AvoidSettings />
 
-      <Section title="Database">
-        <Text style={styles.small}>
-          Ingredient data {db.getFirstSync<{ value: string }>("SELECT value FROM meta WHERE key = 'seed_version'")?.value ?? 'unknown'} · scoring rules {activeRubric(db).version}
-        </Text>
-        <Text style={styles.small}>
-          {UPDATE_PUBLIC_KEY ? 'Updates are checked once a day. New rules re-score everything, including history.' : 'Online database updates are not set up yet (no signing key). New data still arrives with app updates.'}
-        </Text>
-        {!!UPDATE_PUBLIC_KEY && <Button label={updateStatus === '…' ? 'Checking…' : 'Check for updates now'} kind="secondary" onPress={checkNow} />}
-        {!!updateStatus && updateStatus !== '…' && <Text style={styles.status}>{updateStatus}</Text>}
-        <Pressable onPress={() => router.push('/ai-entries')}><Text style={styles.link}>AI-assessed ingredients ›</Text></Pressable>
-        <Text style={styles.label}>Export as CSV</Text>
-        <View style={styles.chips}>
-          {(['scans', 'ingredients', 'flags', 'market_status'] as const).map((t) => (
-            <Pressable key={t} style={styles.chip} onPress={() => exportTable(db, t).catch((e) => setUpdateStatus(`Export failed: ${(e as Error).message}`))}>
-              <Text style={styles.chipText}>{t === 'scans' ? 'My scans' : t === 'market_status' ? 'Market status' : t[0].toUpperCase() + t.slice(1)}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </Section>
-    </ScrollView>
+      <View style={{ gap: space.sm }}>
+        <SectionTitle>Where you live</SectionTitle>
+        <Card>
+          <Text style={type.small}>Bans here count as critical; bans elsewhere are heavy downgrades and shown as notes.</Text>
+          <View style={styles.pills}>
+            {MARKETS.map(([m, label]) => (
+              <Pill key={m} label={label} selected={market === m} onPress={() => { setHomeMarket(db, m); setMarket(m); bumpDataVersion(); }} />
+            ))}
+          </View>
+        </Card>
+      </View>
+
+      <View style={{ gap: space.sm }}>
+        <SectionTitle>AI for unknown ingredients</SectionTitle>
+        <Card>
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={type.h}>Use an AI</Text>
+              <Text style={type.small}>{`Fills gaps with cited sources and writes ingredient profiles. It never sets scores. Answers are kept for ${AI_REFRESH_DAYS} days. Your provider charges per lookup.`}</Text>
+            </View>
+            <Switch value={enabled} onValueChange={setEnabled} />
+          </View>
+          <Text style={styles.fieldLabel}>Provider</Text>
+          <View style={styles.pills}>
+            {(Object.keys(PROVIDERS) as ProviderId[]).map((id) => (
+              <Pill key={id} label={PROVIDERS[id].label} selected={provider === id} onPress={() => load(id)} />
+            ))}
+          </View>
+          {!p.searches && <Text style={[type.small, { color: colors.warn }]}>{"This kind of service usually can't search the web, so the app gives it reference pages it looked up itself, and it may only cite those."}</Text>}
+          <Text style={styles.fieldLabel}>Model</Text>
+          <TextInput style={styles.input} value={model} onChangeText={setModel} placeholder={p.modelHint} placeholderTextColor={colors.faint} autoCapitalize="none" autoCorrect={false} />
+          {provider === 'openai-compatible' && (
+            <>
+              <Text style={styles.fieldLabel}>Base URL</Text>
+              <TextInput style={styles.input} value={baseUrl} onChangeText={setBaseUrl} placeholder="e.g. https://openrouter.ai/api/v1" placeholderTextColor={colors.faint} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+            </>
+          )}
+          <Text style={styles.fieldLabel}>API key{needsKey ? '' : ' (if your service needs one)'}</Text>
+          <TextInput style={styles.input} value={apiKey} onChangeText={setApiKey} placeholder={hasKey ? 'Saved. Type to replace it.' : 'Paste your key'} placeholderTextColor={colors.faint} autoCapitalize="none" autoCorrect={false} secureTextEntry />
+          <Text style={type.small}>{"Kept in your phone's secure storage and sent only to the provider you chose."}</Text>
+          <View style={styles.buttons}>
+            <View style={{ flex: 1 }}><Button label="Save" icon="save-outline" onPress={save} /></View>
+            <View style={{ flex: 1 }}><Button label={busy ? 'Testing…' : 'Test'} kind="secondary" icon="flask-outline" onPress={test} disabled={busy} /></View>
+          </View>
+          {busy && <ActivityIndicator />}
+          {!!status && <Text style={styles.status}>{status}</Text>}
+          {hasKey && <Button label="Forget this provider's key" kind="quiet" onPress={async () => { await forgetKey(provider); setHasKey(false); setStatus('Key removed.'); }} />}
+        </Card>
+      </View>
+
+      <View style={{ gap: space.sm }}>
+        <SectionTitle>Data</SectionTitle>
+        <Card>
+          <Row icon="sparkles-outline" title="AI-assessed ingredients" onPress={() => router.push('/ai-entries')} />
+          <Row icon="server-outline" title="Ingredient database" subtitle={`Version ${db.getFirstSync<{ value: string }>("SELECT value FROM meta WHERE key = 'seed_version'")?.value ?? 'unknown'} · scoring rules ${activeRubric(db).version}`} />
+          <Text style={type.small}>
+            {UPDATE_PUBLIC_KEY ? 'Updates are checked once a day. New rules re-score everything, including history.' : 'Online database updates are not set up yet. New data arrives with app updates.'}
+          </Text>
+          {!!UPDATE_PUBLIC_KEY && <Button label={updateStatus === '…' ? 'Checking…' : 'Check for updates now'} kind="secondary" onPress={checkNow} />}
+          {!!updateStatus && updateStatus !== '…' && <Text style={styles.status}>{updateStatus}</Text>}
+          <Text style={styles.fieldLabel}>Export as CSV</Text>
+          <View style={styles.pills}>
+            {(['scans', 'ingredients', 'flags', 'market_status'] as const).map((t) => (
+              <Pill key={t} icon="download-outline" label={t === 'scans' ? 'My scans' : t === 'market_status' ? 'Market status' : t[0].toUpperCase() + t.slice(1)}
+                onPress={() => exportTable(db, t).catch((e) => setUpdateStatus(`Export failed: ${(e as Error).message}`))} />
+            ))}
+          </View>
+        </Card>
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, gap: 20, paddingBottom: 40 },
-  small: { color: colors.muted, fontSize: 13, lineHeight: 18 },
-  note: { color: colors.band.caution, fontSize: 13 },
-  body: { color: colors.text, fontSize: 16 },
-  label: { color: colors.muted, marginTop: 4 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
-  chipOn: { borderColor: colors.accent, borderWidth: 2 },
-  chipText: { color: colors.text },
-  chipTextOn: { fontWeight: '700' },
-  input: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 10, fontSize: 16, color: colors.text },
-  buttons: { flexDirection: 'row', gap: 10 },
-  flex: { flex: 1 },
-  status: { color: colors.text, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 10 },
-  link: { color: colors.accent, fontSize: 16 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  fieldLabel: { ...type.small, fontWeight: '600', color: colors.text, marginTop: space.xs },
+  input: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, padding: 10, fontSize: 16, color: colors.text },
+  buttons: { flexDirection: 'row', gap: space.md, marginTop: space.xs },
+  status: { ...type.body, backgroundColor: colors.bg, borderRadius: radius.sm, padding: space.md },
 });

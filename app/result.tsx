@@ -1,23 +1,37 @@
-// Result: big score and band, confidence, a one-line reason, top 3 concerns, every ingredient as a
-// coloured chip in label order. Foods show Ingredients and Nutrition side by side, never combined.
-// Tap a score for how it was calculated, or an ingredient for its detail.
+// Result: the scores, the one-line reason, how it fits your diets, the top concerns, and every
+// ingredient in label order. Tap a score for how it was calculated, or an ingredient for a profile.
 import { router } from 'expo-router';
-import { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { recordScan, recordUnknowns, saveProduct, updateScan, type ScanSnapshot } from '../src/data/db';
+import type { DietFit } from '../src/engine/diet';
 import { resolveInBackground, useResolving } from '../src/lookup/background';
 import { getDraft, resetDraft, updateDraft } from '../src/state/draft';
-import { ago, ConfidenceMeter, scoreColor, Section, SourceLink } from '../src/ui/bits';
+import { ago, scoreColor, SourceLink } from '../src/ui/bits';
 import { Button } from '../src/ui/Button';
-import { bandLabel, colors, useLabel } from '../src/ui/theme';
+import { IngredientSheet } from '../src/ui/IngredientSheet';
+import { Card, Ionicons, Notice, Screen, ScoreRing, SectionTitle, type IconName } from '../src/ui/kit';
+import { bandLabel, colors, displayName, radius, space, type, useShort } from '../src/ui/theme';
 import { useAnalysis } from '../src/ui/useAnalysis';
 
 const SOURCE_NAMES: Record<string, string> = { OFF: 'Open Food Facts', OBF: 'Open Beauty Facts', OPF: 'Open Products Facts', OPFF: 'Open Pet Food Facts' };
 
+const VERDICT: Record<DietFit['verdict'], { icon: IconName; color: string; bg: string }> = {
+  fits: { icon: 'checkmark-circle', color: colors.band.great, bg: colors.okSoft },
+  mostly: { icon: 'checkmark-circle-outline', color: colors.band.good, bg: colors.okSoft },
+  partly: { icon: 'remove-circle-outline', color: colors.warn, bg: colors.warnSoft },
+  poor: { icon: 'close-circle-outline', color: colors.danger, bg: colors.dangerSoft },
+  doesnt: { icon: 'close-circle', color: colors.danger, bg: colors.dangerSoft },
+  check: { icon: 'help-circle', color: colors.warn, bg: colors.warnSoft },
+  unknown: { icon: 'help-circle-outline', color: colors.muted, bg: colors.surfaceAlt },
+};
+
 export default function Result() {
-  const { db, draft, useType, analysis: a } = useAnalysis();
+  const { db, draft, useType, analysis: a, diets, dietFits } = useAnalysis();
   const lookingUp = useResolving();
+  const [sheet, setSheet] = useState<string | null>(null);
+  const [showAllNotes, setShowAllNotes] = useState(false);
 
   // Save: the product (label text wins over database text), the scan snapshot, and the unknowns.
   useEffect(() => {
@@ -48,124 +62,171 @@ export default function Result() {
   const isFood = useType === 'ingested';
   const leaves = s.items.filter((i) => !i.isParent);
   const crowd = draft.method === 'barcode';
+  const notes = showAllNotes ? s.bannedElsewhere : s.bannedElsewhere.slice(0, 2);
+  const sheetScore = leaves.find((l) => l.score?.ingredientId === sheet)?.score;
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      {draft.name && <Text style={styles.title}>{draft.name}{draft.brand ? ` · ${draft.brand}` : ''}</Text>}
-      <Text style={styles.muted}>
-        {useLabel[useType]} · {crowd
-          ? `ingredients from ${SOURCE_NAMES[draft.source ?? 'OFF'] ?? draft.source} (crowd data${draft.fetchedAt ? `, fetched ${ago(draft.fetchedAt)}` : ''})`
-          : draft.method === 'label photo' ? 'ingredients from your label photo' : 'ingredients you typed'}
-      </Text>
+    <Screen>
+      {/* What was scanned */}
+      <View style={{ gap: 2 }}>
+        <Text style={type.title}>{draft.name ? displayName(draft.name) : useType === 'ingested' ? 'Food product' : 'Personal-care product'}</Text>
+        <Text style={type.small}>
+          {[draft.brand, useShort[useType], crowd ? `${SOURCE_NAMES[draft.source ?? 'OFF'] ?? draft.source}${draft.fetchedAt ? `, fetched ${ago(draft.fetchedAt)}` : ''}` : draft.method === 'label photo' ? 'From your label photo' : 'Typed in'].filter(Boolean).join(' · ')}
+        </Text>
+      </View>
 
-      {s.alerts.map((al) => <Text key={al} style={styles.alert}>⚠ {al}</Text>)}
+      {s.alerts.map((al) => <Notice key={al} tone="danger" icon="warning">{al}</Notice>)}
 
+      {/* Scores, side by side, never combined */}
       <View style={styles.scores}>
-        <Pressable style={[styles.card, s.incomplete && styles.greyed]} onPress={() => router.push({ pathname: '/explain', params: { kind: 'ingredients' } })} accessibilityRole="button" accessibilityHint="Shows how this score was calculated">
-          <Text style={styles.cardLabel}>Ingredients</Text>
-          <Text style={[styles.score, { color: scoreColor(s.score) }]}>{s.score ?? '?'}</Text>
-          <Text style={[styles.band, { color: scoreColor(s.score) }]}>{s.band ? bandLabel[s.band] : 'Unknown'}</Text>
-          {s.incomplete && <Text style={styles.incomplete}>Incomplete</Text>}
-          <ConfidenceMeter value={s.confidence} />
+        <Card style={[styles.scoreCard, s.incomplete && { opacity: 0.6 }]} onPress={() => router.push({ pathname: '/explain', params: { kind: 'ingredients' } })}>
+          <Text style={type.label}>Ingredients</Text>
+          <ScoreRing score={s.score} color={scoreColor(s.score)} label="Ingredient score" />
+          <Text style={[styles.band, { color: scoreColor(s.score) }]}>{s.band ? bandLabel[s.band] : 'Unknown'}{s.incomplete ? ' · Incomplete' : ''}</Text>
+          <Confidence value={s.confidence} />
           <Text style={styles.how}>How? ›</Text>
-        </Pressable>
+        </Card>
         {isFood && (
-          <Pressable style={styles.card} disabled={!a.nutrition} onPress={() => router.push({ pathname: '/explain', params: { kind: 'nutrition' } })} accessibilityRole="button">
-            <Text style={styles.cardLabel}>Nutrition</Text>
+          <Card style={styles.scoreCard} onPress={a.nutrition ? () => router.push({ pathname: '/explain', params: { kind: 'nutrition' } }) : () => router.push({ pathname: '/', params: { mode: 'nutrition' } })}>
+            <Text style={type.label}>Nutrition</Text>
             {a.nutrition ? (
               <>
-                <Text style={[styles.score, { color: colors.band[a.nutrition.band] }]}>{a.nutrition.score}</Text>
+                <ScoreRing score={a.nutrition.score} color={colors.band[a.nutrition.band]} label="Nutrition score" />
                 <Text style={[styles.band, { color: colors.band[a.nutrition.band] }]}>Nutri-Score {a.nutrition.grade}</Text>
-                <Text style={styles.how}>How? ›</Text>
               </>
             ) : (
-              <Text style={[styles.muted, styles.center]}>No nutrition data</Text>
+              <>
+                <View style={styles.emptyRing}><Ionicons name="camera-outline" size={28} color={colors.faint} /></View>
+                <Text style={[type.small, { textAlign: 'center' }]}>No nutrition data. Tap to photograph the panel</Text>
+              </>
             )}
-            {draft.novaGroup !== undefined && <Text style={styles.nova} accessibilityLabel={`NOVA processing group ${draft.novaGroup} of 4`}>NOVA {draft.novaGroup}</Text>}
-          </Pressable>
+            {draft.novaGroup !== undefined && <Text style={styles.nova}>NOVA {draft.novaGroup} of 4</Text>}
+            {a.nutrition && <Text style={styles.how}>How? ›</Text>}
+          </Card>
         )}
       </View>
 
-      <Text style={styles.headline}>{s.headline}</Text>
+      <Text style={[type.body, { fontWeight: '600' }]}>{s.headline}</Text>
 
-      {s.topConcerns.length > 0 && (
-        <Section title="Top concerns">
-          {s.topConcerns.map((c) => {
-            const id = leaves.find((l) => l.score?.name === c.ingredient)?.score?.ingredientId;
+      {/* Diets */}
+      {isFood && dietFits.length > 0 && (
+        <View style={{ gap: space.sm }}>
+          <SectionTitle>Your diet{dietFits.length > 1 ? 's' : ''}</SectionTitle>
+          {dietFits.map((f) => {
+            const v = VERDICT[f.verdict];
             return (
-              <Pressable key={c.ingredient} onPress={() => id && router.push({ pathname: '/ingredient', params: { id, use: useType } })}>
-                <Text style={styles.body}><Text style={styles.bold}>{c.ingredient}</Text>: {c.concern.label} ›</Text>
-              </Pressable>
+              <View key={f.dietId} style={[styles.diet, { backgroundColor: v.bg }]}>
+                <Ionicons name={v.icon} size={22} color={v.color} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={type.h}>{f.label}: <Text style={{ color: v.color }}>{f.verdictLabel}{f.score !== undefined ? ` (${f.score})` : ''}</Text></Text>
+                  {f.reasons.slice(0, 3).map((r) => <Text key={r} style={type.small}>{r}</Text>)}
+                </View>
+              </View>
             );
           })}
-        </Section>
+        </View>
+      )}
+      {isFood && diets.length === 0 && (
+        <Pressable onPress={() => router.push('/settings')} style={styles.dietPrompt}>
+          <Ionicons name="restaurant-outline" size={18} color={colors.primary} />
+          <Text style={[type.small, { color: colors.primary, flex: 1 }]}>Pick your diet in Settings to see how foods fit it</Text>
+        </Pressable>
       )}
 
-      {s.bannedElsewhere.length > 0 && (
-        <Section title="Banned or restricted elsewhere">
-          {s.bannedElsewhere.map((n) => (
-            <View key={`${n.ingredientId}${n.market}${n.use}${n.status}`} style={styles.note}>
-              <Text style={styles.body}>{n.text}</Text>
-              <Text style={styles.small}>{n.reason}{n.coversThisUse ? '' : ' (a different use from this product: shown so you know)'}</Text>
-              <SourceLink url={n.source_url} asOf={n.as_of} />
-            </View>
-          ))}
-        </Section>
+      {/* Concerns */}
+      {s.topConcerns.length > 0 && (
+        <View style={{ gap: space.sm }}>
+          <SectionTitle>Top concerns</SectionTitle>
+          <Card>
+            {s.topConcerns.map((c) => {
+              const id = leaves.find((l) => l.score?.name === c.ingredient)?.score?.ingredientId;
+              return (
+                <Pressable key={c.ingredient} onPress={() => id && setSheet(id)} style={styles.concernRow}>
+                  <Ionicons name="alert-circle" size={18} color={c.concern.severity === 'critical' || c.concern.severity === 'high' ? colors.danger : colors.warn} />
+                  <Text style={[type.body, { flex: 1 }]}><Text style={{ fontWeight: '700' }}>{displayName(c.ingredient)}</Text>: {c.concern.label}</Text>
+                  <Ionicons name="chevron-forward" size={16} color={colors.faint} />
+                </Pressable>
+              );
+            })}
+          </Card>
+        </View>
       )}
 
-      <Section title="Ingredients in label order">
-        <Text style={styles.small}>Grey = not in the database yet: unknown, not safe. Tap any ingredient for details.</Text>
-        {lookingUp && s.unknowns.length > 0 && <Text style={styles.small}>Looking up {s.unknowns.length} unknown ingredient{s.unknowns.length === 1 ? '' : 's'} online…</Text>}
-        {!lookingUp && s.unknowns.length > 0 && <Text style={styles.small}>{"Unknown ingredients are looked up again automatically when you're online."}</Text>}
+      {/* Ingredients */}
+      <View style={{ gap: space.sm }}>
+        <SectionTitle>Ingredients</SectionTitle>
         <View style={styles.chips}>
           {leaves.map((i, idx) => (
             <Pressable
-              key={idx} disabled={!i.score}
-              onPress={() => i.score && router.push({ pathname: '/ingredient', params: { id: i.score.ingredientId, use: useType } })}
-              style={[styles.chip, { borderColor: scoreColor(i.score?.score) }]}
+              key={idx}
+              onPress={() => i.score && setSheet(i.score.ingredientId)}
+              style={[styles.chip, { borderColor: scoreColor(i.score?.score) }, !i.score && styles.chipUnknown]}
             >
-              <Text style={[styles.chipText, !i.score && { color: colors.unknown }]}>
-                {i.score ? i.score.name : i.name}{i.match.method === 'variant' || i.match.method === 'fuzzy' ? ' ≈' : ''}
-              </Text>
+              <View style={[styles.dot, { backgroundColor: scoreColor(i.score?.score) }]} />
+              <Text style={[styles.chipText, !i.score && { color: colors.muted }]}>{displayName(i.score ? i.score.name : i.name)}</Text>
             </Pressable>
           ))}
         </View>
-      </Section>
+        <Text style={type.small}>
+          {lookingUp && s.unknowns.length > 0 ? `Looking up ${s.unknowns.length} unknown ingredient${s.unknowns.length === 1 ? '' : 's'} online…` : 'Tap an ingredient for what it is and where it comes from. Grey = unknown (not "safe").'}
+        </Text>
+        {a.parsed.mayContain.length > 0 && <Text style={type.small}>May contain (not scored): {a.parsed.mayContain.join(', ')}</Text>}
+      </View>
 
-      {a.parsed.mayContain.length > 0 && <Text style={styles.small}>May contain (not scored): {a.parsed.mayContain.join(', ')}</Text>}
+      {/* Banned elsewhere */}
+      {s.bannedElsewhere.length > 0 && (
+        <View style={{ gap: space.sm }}>
+          <SectionTitle right={s.bannedElsewhere.length > 2 ? <Pressable onPress={() => setShowAllNotes((v) => !v)}><Text style={styles.how}>{showAllNotes ? 'Show less' : `Show all ${s.bannedElsewhere.length}`}</Text></Pressable> : undefined}>
+            Banned or restricted elsewhere
+          </SectionTitle>
+          {notes.map((n) => (
+            <Card key={`${n.ingredientId}${n.market}${n.use}${n.status}`}>
+              <Text style={type.body}>{n.text}</Text>
+              <Text style={type.small}>{n.reason}{n.coversThisUse ? '' : ' (a different use from this product)'}</Text>
+              <SourceLink url={n.source_url} asOf={n.as_of} />
+            </Card>
+          ))}
+        </View>
+      )}
 
-      {isFood && !a.nutrition && <Button label="Photograph the nutrition panel" onPress={() => router.push({ pathname: '/', params: { mode: 'nutrition' } })} />}
-      {crowd && <Button label="Verify with a label photo" kind="secondary" onPress={() => router.push({ pathname: '/', params: { mode: 'label', keep: '1' } })} />}
-      <Button label="Change product type or text" kind="secondary" onPress={() => router.push('/review')} />
-      <Button label="Scan another" kind="secondary" onPress={() => { resetDraft(); router.dismissTo('/'); }} />
+      {/* Actions */}
+      <View style={{ gap: space.sm }}>
+        {crowd && <Button label="Check against the label" kind="secondary" icon="document-text-outline" onPress={() => router.push({ pathname: '/', params: { mode: 'label', keep: '1' } })} />}
+        <Button label="Edit text or product type" kind="secondary" icon="create-outline" onPress={() => router.push('/review')} />
+        <Button label="Scan another" icon="scan-outline" onPress={() => { resetDraft(); router.dismissTo('/'); }} />
+      </View>
       <Text style={styles.disclaimer}>A decision aid for personal use, not medical advice. A hazard listing says something can cause harm, not that it does at the amount in this product.</Text>
-    </ScrollView>
+
+      <IngredientSheet id={sheet} score={sheetScore} useType={useType} onClose={() => setSheet(null)} />
+    </Screen>
+  );
+}
+
+function Confidence({ value }: { value: number }) {
+  return (
+    <View style={{ width: '100%', gap: 3, alignItems: 'center' }} accessibilityLabel={`Confidence ${Math.round(value * 100)} percent`}>
+      <View style={styles.meter}><View style={[styles.meterFill, { width: `${Math.round(value * 100)}%` }]} /></View>
+      <Text style={type.small}>Confidence {Math.round(value * 100)}%</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, gap: 14, paddingBottom: 40 },
-  title: { fontSize: 20, fontWeight: '700', color: colors.text },
-  muted: { color: colors.muted },
-  center: { textAlign: 'center', marginTop: 16 },
-  alert: { backgroundColor: '#FDECEA', color: colors.danger, padding: 10, borderRadius: 8, fontWeight: '600' },
-  scores: { flexDirection: 'row', gap: 10 },
-  card: { flex: 1, backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.line, padding: 14, alignItems: 'center', gap: 4 },
-  greyed: { opacity: 0.6 },
-  cardLabel: { color: colors.muted, fontWeight: '600' },
-  score: { fontSize: 52, fontWeight: '800', lineHeight: 58 },
-  band: { fontWeight: '700' },
-  incomplete: { color: colors.danger, fontWeight: '700', fontSize: 13 },
-  how: { color: colors.accent, fontSize: 13, marginTop: 4 },
-  nova: { marginTop: 6, color: colors.text, borderWidth: 1, borderColor: colors.line, borderRadius: 6, paddingHorizontal: 6 },
-  headline: { fontSize: 16, color: colors.text, fontWeight: '600' },
-  body: { color: colors.text, lineHeight: 20 },
-  bold: { fontWeight: '700' },
-  small: { color: colors.muted, fontSize: 13 },
-  note: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 10, gap: 4 },
+  scores: { flexDirection: 'row', gap: space.md },
+  scoreCard: { flex: 1, alignItems: 'center', gap: space.sm },
+  band: { fontWeight: '700', fontSize: 15 },
+  how: { color: colors.primary, fontSize: 13, fontWeight: '600' },
+  emptyRing: { width: 96, height: 96, borderRadius: 48, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  nova: { fontSize: 12, color: colors.text, borderWidth: 1, borderColor: colors.line, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },
+  meter: { width: '90%', height: 5, borderRadius: 3, backgroundColor: colors.surfaceAlt, overflow: 'hidden' },
+  meterFill: { height: 5, backgroundColor: colors.primary },
+  diet: { flexDirection: 'row', gap: space.md, padding: space.md, borderRadius: radius.md, alignItems: 'flex-start' },
+  dietPrompt: { flexDirection: 'row', gap: space.sm, alignItems: 'center', padding: space.md, borderRadius: radius.md, backgroundColor: colors.primarySoft },
+  concernRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: colors.card },
-  chipText: { color: colors.text },
-  disclaimer: { color: colors.muted, fontSize: 12, marginTop: 8 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 11, paddingVertical: 6, backgroundColor: colors.surface },
+  chipUnknown: { borderStyle: 'dashed', backgroundColor: colors.surfaceAlt },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  chipText: { color: colors.text, fontSize: 14 },
+  disclaimer: { ...type.small, fontSize: 12 },
 });

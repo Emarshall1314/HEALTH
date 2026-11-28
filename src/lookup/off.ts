@@ -67,6 +67,7 @@ export function parseNutriments(n: Raw | undefined, ingredientsTextLower = ''): 
   return {
     energy_kj: energyKj, sugars, saturated_fat: satFat, salt, protein: protein ?? 0,
     ...(num(n['fat_100g']) !== undefined && { fat: num(n['fat_100g']) }),
+    ...(num(n['carbohydrates_100g']) !== undefined && { carbs: num(n['carbohydrates_100g']) }),
     ...(num(n['fiber_100g']) !== undefined && { fibre: num(n['fiber_100g']) }),
     ...(fvl !== undefined && { fvl_percent: fvl }),
     ...(/\b(aspartame|sucralose|acesulfame|saccharin|stevia|steviol|e95\d|e96\d)\b/.test(ingredientsTextLower) && { sweeteners: true }),

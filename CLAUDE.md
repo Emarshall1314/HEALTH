@@ -34,3 +34,12 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   All answers pass src/lookup/llm/validate.ts: reputable, actually-retrieved sources only. Cached 90 days (AI_REFRESH_DAYS).
 - Scores are never cached: everything (history included) is scored live with `activeRubric(db)`, so a rule change re-scores everything.
 - Not built: per-ingredient score overrides and the optional offline barcode pack.
+- Matching also fixes OCR slips and spelling (src/engine/correct.ts; thresholds in rubric.json "matching") and drops
+  form words ("instant oats" -> oats). Fixes you tap on the review screen are saved as 'learned' synonyms.
+- The label photo is read once on the phone; src/scan/findRegion.ts finds the ingredient list (or nutrition table)
+  to place the crop box, and the text inside the box is used directly.
+- Ingredient profiles (what it is, origin, history of use, manufacture) come from Wikipedia + the optional AI,
+  cached 90 days (src/lookup/about.ts). Descriptive only; never affects scores.
+- Diets (rubric.json "diets", src/engine/diet.ts, traits in src/engine/traits.ts): strict diets give a yes/no with the
+  offending ingredient; pattern diets a 0-100 fit. Food only.
+- UI building blocks live in src/ui/kit.tsx and src/ui/theme.ts; use them rather than one-off styles.

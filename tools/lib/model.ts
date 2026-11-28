@@ -9,6 +9,7 @@ export interface SeedIngredient extends Ingredient {
   frequency: number;
   /** Taxonomy tags this entry was built from (en:sugar, ...). */
   sourceTags: string[];
+  traits?: string[];
 }
 
 /** A hazard-list entry kept whether or not it matched a seed ingredient, so the app can attach
@@ -66,6 +67,7 @@ export class Seed {
     cur.wikidata ??= ing.wikidata;
     if (cur.domains !== ing.domains) cur.domains = 'both';
     if (ing.undisclosed_mixture) cur.undisclosed_mixture = true;
+    if (ing.traits?.length) cur.traits = [...new Set([...(cur.traits ?? []), ...ing.traits])];
     this.index(cur);
     this.addSynonym(ing.canonical_name, cur.id, 'common', 'en');
     if (ing.inci_name) this.addSynonym(ing.inci_name, cur.id, 'INCI');

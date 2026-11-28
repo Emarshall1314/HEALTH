@@ -1,15 +1,22 @@
-// Scan: camera with a barcode / label-photo toggle, plus "type it".
+// Scan: full-screen camera with a barcode / label-photo switch, plus "type it".
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { normalizeBarcode, RETAIL_TYPES } from '../src/scan/barcode';
 import { getDraft, resetDraft } from '../src/state/draft';
 import { Button } from '../src/ui/Button';
-import { colors } from '../src/ui/theme';
+import { Ionicons, Segmented } from '../src/ui/kit';
+import { colors, radius, space, type } from '../src/ui/theme';
 
 type Mode = 'barcode' | 'label' | 'nutrition';
+
+const HINT: Record<Mode, string> = {
+  barcode: 'Point at the barcode',
+  label: 'Photograph the ingredient list. Flat and well lit works best',
+  nutrition: 'Photograph the nutrition table',
+};
 
 export default function Scan() {
   const params = useLocalSearchParams<{ mode?: Mode; keep?: string }>();
@@ -18,6 +25,8 @@ export default function Scan() {
   const camera = useRef<CameraView>(null);
   const handled = useRef(false);
   const [busy, setBusy] = useState(false);
+
+  const typeIt = () => { resetDraft({ method: 'typed' }); router.push('/review'); };
 
   const onBarcode = useCallback((r: BarcodeScanningResult) => {
     if (handled.current) return;
@@ -33,11 +42,10 @@ export default function Scan() {
     if (!camera.current || busy) return;
     setBusy(true);
     try {
-      // A still photo (not live frames) so you can crop it.
+      // A still photo (not live frames) so the whole label can be read and the list found in it.
       const pic = await camera.current.takePictureAsync({ quality: 0.9 });
       if (!pic) return;
-      if (mode === 'label' && params.keep !== '1') resetDraft({ method: 'label photo' });
-      if (mode === 'label' && params.keep === '1') resetDraft({ ...getDraft(), method: 'label photo', text: '' });
+      if (mode === 'label') resetDraft(params.keep === '1' ? { ...getDraft(), method: 'label photo', text: '' } : { method: 'label photo' });
       router.push({ pathname: '/crop', params: { uri: pic.uri, w: String(pic.width), h: String(pic.height), purpose: mode } });
     } finally {
       setBusy(false);
@@ -47,42 +55,53 @@ export default function Scan() {
   if (!permission) return <View style={styles.page} />;
   if (!permission.granted) {
     return (
-      <View style={[styles.page, styles.center]}>
-        <Text style={styles.body}>The camera is used to read barcodes and ingredient labels. Photos stay on your phone.</Text>
-        <Button label="Allow camera" onPress={requestPermission} />
-        <Button label="Type the ingredients instead" kind="secondary" onPress={() => { resetDraft({ method: 'typed' }); router.push('/review'); }} />
+      <View style={[styles.page, styles.permission]}>
+        <Ionicons name="camera" size={48} color={colors.primary} />
+        <Text style={type.title}>Camera access</Text>
+        <Text style={[type.body, { textAlign: 'center' }]}>The camera reads barcodes and ingredient labels. Photos stay on your phone.</Text>
+        <Button label="Allow camera" icon="camera" onPress={requestPermission} />
+        <Button label="Type the ingredients instead" kind="quiet" onPress={typeIt} />
       </View>
     );
   }
 
   return (
     <View style={styles.page}>
-      <CameraView
-        ref={camera}
-        style={styles.camera}
-        facing="back"
-        barcodeScannerSettings={{ barcodeTypes: [...RETAIL_TYPES] }}
-        onBarcodeScanned={mode === 'barcode' ? onBarcode : undefined}
-      />
-      <View style={styles.hint}>
-        <Text style={styles.hintText}>
-          {mode === 'barcode' ? 'Point at the barcode' : mode === 'label' ? 'Photograph the ingredient list, flat and well lit' : 'Photograph the nutrition panel'}
-        </Text>
+      <View style={styles.cameraWrap}>
+        <CameraView
+          ref={camera}
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          barcodeScannerSettings={{ barcodeTypes: [...RETAIL_TYPES] }}
+          onBarcodeScanned={mode === 'barcode' ? onBarcode : undefined}
+        />
+        {mode === 'barcode' && <View style={styles.barcodeFrame} pointerEvents="none" />}
+        <View style={styles.hint} pointerEvents="none">
+          <Text style={styles.hintText}>{HINT[mode]}</Text>
+        </View>
       </View>
-      <View style={styles.controls}>
+
+      <View style={styles.panel}>
         {mode !== 'nutrition' && (
-          <View style={styles.toggle}>
-            {(['barcode', 'label'] as const).map((m) => (
-              <Pressable key={m} onPress={() => setMode(m)} style={[styles.toggleBtn, mode === m && styles.toggleOn]} accessibilityRole="button">
-                <Text style={[styles.toggleText, mode === m && styles.toggleTextOn]}>{m === 'barcode' ? 'Barcode' : 'Label photo'}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <Segmented
+            value={mode}
+            onChange={(m) => setMode(m)}
+            options={[{ value: 'barcode', label: 'Barcode', icon: 'barcode-outline' }, { value: 'label', label: 'Label photo', icon: 'document-text-outline' }]}
+          />
         )}
-        {mode !== 'barcode' && <Button label={busy ? 'Taking photo…' : 'Take photo'} onPress={takePhoto} />}
-        {mode !== 'nutrition' && (
-          <Button label="Type it" kind="secondary" onPress={() => { resetDraft({ method: 'typed' }); router.push('/review'); }} />
-        )}
+        <View style={styles.actions}>
+          <Pressable onPress={typeIt} style={styles.side} accessibilityRole="button" accessibilityLabel="Type the ingredients">
+            {mode !== 'nutrition' && <><Ionicons name="create-outline" size={22} color={colors.text} /><Text style={type.small}>Type it</Text></>}
+          </Pressable>
+          {mode === 'barcode' ? (
+            <View style={styles.shutterPlaceholder}><Ionicons name="scan-outline" size={30} color={colors.faint} /></View>
+          ) : (
+            <Pressable onPress={takePhoto} style={styles.shutter} accessibilityRole="button" accessibilityLabel="Take photo">
+              {busy ? <ActivityIndicator color={colors.primary} /> : <View style={styles.shutterInner} />}
+            </Pressable>
+          )}
+          <View style={styles.side} />
+        </View>
       </View>
     </View>
   );
@@ -90,15 +109,15 @@ export default function Scan() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.bg },
-  center: { justifyContent: 'center', padding: 24, gap: 12 },
-  body: { fontSize: 16, color: colors.text, lineHeight: 22 },
-  camera: { flex: 1 },
-  hint: { position: 'absolute', top: 16, left: 16, right: 16, alignItems: 'center' },
-  hintText: { backgroundColor: 'rgba(0,0,0,0.55)', color: '#fff', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, overflow: 'hidden' },
-  controls: { padding: 16, gap: 10, backgroundColor: colors.bg },
-  toggle: { flexDirection: 'row', backgroundColor: colors.line, borderRadius: 10, padding: 3 },
-  toggleBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
-  toggleOn: { backgroundColor: colors.card },
-  toggleText: { color: colors.muted, fontWeight: '600' },
-  toggleTextOn: { color: colors.text },
+  permission: { alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.lg },
+  cameraWrap: { flex: 1, marginHorizontal: space.md, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#000' },
+  barcodeFrame: { position: 'absolute', left: '12%', right: '12%', top: '38%', height: '22%', borderWidth: 3, borderColor: 'rgba(255,255,255,0.9)', borderRadius: radius.md },
+  hint: { position: 'absolute', top: space.md, left: space.md, right: space.md, alignItems: 'center' },
+  hintText: { backgroundColor: 'rgba(0,0,0,0.55)', color: '#fff', paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill, overflow: 'hidden', fontSize: 14 },
+  panel: { padding: space.lg, gap: space.lg },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  side: { width: 72, alignItems: 'center', gap: 2 },
+  shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  shutterInner: { width: 58, height: 58, borderRadius: 29, backgroundColor: colors.primary },
+  shutterPlaceholder: { width: 76, height: 76, alignItems: 'center', justifyContent: 'center' },
 });

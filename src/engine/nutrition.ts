@@ -12,6 +12,8 @@ export interface Nutriments {
   saturated_fat: number;
   /** Total fat; needed only for the fats/oils/nuts category. */
   fat?: number;
+  /** Total carbohydrate (for diet checks such as keto; not used by Nutri-Score). */
+  carbs?: number;
   salt: number;
   protein: number;
   fibre?: number;

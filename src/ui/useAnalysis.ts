@@ -2,7 +2,8 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useMemo } from 'react';
 
-import { getPrefs, ingredientStore } from '../data/db';
+import { getDiets, getPrefs, ingredientStore } from '../data/db';
+import { dietFit, dietList } from '../engine/diet';
 import { activeRubric } from '../data/rubricStore';
 import { analyse } from '../pipeline';
 import { useDataVersion } from '../state/dataVersion';
@@ -24,5 +25,11 @@ export function useAnalysis() {
     }, store, rubric),
     [draft, useType, prefs, store, rubric],
   );
-  return { db, draft, prefs, store, useType, analysis, rubric };
+  const diets = useMemo(() => getDiets(db), [db, dataVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dietFits = useMemo(() => {
+    if (useType !== 'ingested') return [];
+    const defs = dietList(rubric).filter((d) => diets.includes(d.id));
+    return defs.map((d) => dietFit(d, analysis.ingredients, { nutriments: draft.nutriments, novaGroup: draft.novaGroup }, rubric));
+  }, [useType, rubric, diets, analysis, draft]);
+  return { db, draft, prefs, store, useType, analysis, rubric, diets, dietFits };
 }
