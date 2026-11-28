@@ -98,6 +98,15 @@ export class Seed {
 
   byTagId(tag: string) { return this.byTag.get(tag); }
 
+  /** Every entry a source's substance names: each CAS number and each exact name (a list row can cover several). */
+  resolveAll(opts: { cas?: string[]; eNumber?: string; names?: string[] }): Set<string> {
+    const ids = new Set<string>();
+    for (const c of opts.cas ?? []) { const id = this.resolve({ cas: [c] }); if (id) ids.add(id); }
+    if (opts.eNumber) { const id = this.resolve({ eNumber: opts.eNumber }); if (id) ids.add(id); }
+    for (const n of opts.names ?? []) { const id = this.resolve({ names: [n] }); if (id) ids.add(id); }
+    return ids;
+  }
+
   /** Resolve a source's substance: CAS first, then E-number, then exact normalized name. */
   resolve(opts: { cas?: string[]; eNumber?: string; names?: string[] }): string | undefined {
     for (const c of opts.cas ?? []) {

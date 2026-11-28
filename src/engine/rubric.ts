@@ -51,6 +51,8 @@ export interface Rubric {
   matching: {
     fuzzy_threshold: number; fuzzy_candidate_floor: number;
     spell_min_word_length: number; spell_long_word_length: number; spell_max_edits_short: number; spell_max_edits_long: number;
+    /** Spelling corrections tried per ingredient list; past it (OCR of the wrong text), unknown words stay unknown fast. */
+    spell_budget_per_list: number;
   };
   nutrition: {
     grade_ranges: Record<string, [number, number]>;

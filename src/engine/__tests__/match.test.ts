@@ -1,5 +1,6 @@
 import { testStoreData } from '../../../fixtures/testStore';
 import { match, trigramSimilarity } from '../match';
+import { defaultRubric } from '../rubric';
 import { MemoryStore } from '../memoryStore';
 import { parse } from '../parse';
 
@@ -107,5 +108,21 @@ describe('match', () => {
   it('trigram similarity behaves like pg_trgm', () => {
     expect(trigramSimilarity('glycerin', 'glycerin')).toBe(1);
     expect(trigramSimilarity('abc', 'xyz')).toBe(0);
+  });
+});
+
+describe('spelling budget', () => {
+  it('a long list of OCR junk stays fast; real typos earlier in the list are still fixed', () => {
+    const store = new MemoryStore(testStoreData);
+    const junk = Array.from({ length: 300 }, (_, i) => `xqzv${'abcdefghij'[i % 10]}wort`).join(', ');
+    const t = Date.now();
+    const r = match(parse(`Glycerinn, ${junk}`).items, store);
+    expect(Date.now() - t).toBeLessThan(1500);
+    expect(r[0].ingredient?.id).toBeDefined();
+  });
+  it('an older rubric without the budget still corrects spelling', () => {
+    const store = new MemoryStore(testStoreData);
+    const old = { ...defaultRubric, matching: { ...defaultRubric.matching, spell_budget_per_list: undefined as unknown as number } };
+    expect(match(parse('Glycerinn').items, store, old)[0].ingredient).toBeDefined();
   });
 });

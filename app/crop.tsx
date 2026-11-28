@@ -120,7 +120,7 @@ export default function Crop() {
 
   return (
     <View style={styles.page}>
-      <View style={styles.stage} onLayout={onLayout}>
+      <View style={styles.stage} onLayout={onLayout} testID="crop-stage">
         <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="contain" />
         {st && (
           <>

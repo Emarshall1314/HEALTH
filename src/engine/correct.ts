@@ -81,9 +81,19 @@ export class WordIndex {
       this.byLen.get(w.length)!.push(w);
     }
   }
+  private cache = new Map<string, string[]>();
   /** The closest known words within the allowed edits (several if tied), or [] if none. */
   closest(word: string, opts: SpellOptions): string[] {
     if (this.words.has(word) || word.length < opts.minWordLength || /\d/.test(word)) return [];
+    const key = `${word}|${opts.maxEditsShort}|${opts.maxEditsLong}|${opts.longWordLength}`;
+    const hit = this.cache.get(key);
+    if (hit) return hit;
+    const found = this.closestUncached(word, opts);
+    if (this.cache.size > 5000) this.cache.clear();
+    this.cache.set(key, found);
+    return found;
+  }
+  private closestUncached(word: string, opts: SpellOptions): string[] {
     const max = word.length >= opts.longWordLength ? opts.maxEditsLong : opts.maxEditsShort;
     let best: string[] = [];
     let bestD = max + 1;

@@ -1,5 +1,5 @@
 {
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "All scoring numbers live here. Changing this file and bumping version re-scores everything.",
   "bands": [
     {
@@ -225,7 +225,8 @@
     "spell_min_word_length": 4,
     "spell_long_word_length": 10,
     "spell_max_edits_short": 1,
-    "spell_max_edits_long": 2
+    "spell_max_edits_long": 2,
+    "spell_budget_per_list": 40
   },
   "nutrition": {
     "grade_ranges": {

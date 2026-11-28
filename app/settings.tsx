@@ -91,8 +91,8 @@ export default function Settings() {
   usePreventRemove(dirty, ({ repeat }) => {
     Alert.alert('Save the AI settings?', "You changed them but didn't save.", [
       { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: repeat },
-      { text: 'Save', onPress: () => { save().then(repeat).catch(() => {}); } },
+      { text: 'Discard', style: 'destructive', onPress: () => { setDirty(false); repeat(); } },
+      { text: 'Save', onPress: () => { save().then(repeat).catch(() => {}); } }, // save() clears dirty
     ]);
   });
 

@@ -1,7 +1,8 @@
 // Navigation helpers so Android's back button always goes somewhere sensible.
 // Rules: one result screen per scan (edits and extra photos return to it, they don't stack a new one);
 // transient steps (lookup, crop) are replaced by the next step, so back skips them.
-import { router, useNavigation, usePreventRemove, type Href } from 'expo-router';
+import { router, usePreventRemove, type Href } from 'expo-router';
+import { useNavigationState } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 
@@ -30,8 +31,7 @@ export function backToScan() {
 
 /** Name of the screen below this one in the stack. */
 export function usePreviousRoute(): string | undefined {
-  const state = useNavigation().getState();
-  return state ? state.routes[state.index - 1]?.name : undefined;
+  return useNavigationState((s: { routes: { name: string }[]; index: number } | undefined) => s?.routes[s.index - 1]?.name);
 }
 
 /**
@@ -48,10 +48,12 @@ export function useConfirmDiscard(dirty: boolean, what: string): (go: () => void
     const t = setTimeout(pending.go, 0);
     return () => clearTimeout(t);
   }, [pending]);
-  usePreventRemove(dirty && !pending, ({ repeat }) => {
+  const [discarded, setDiscarded] = useState(false);
+  usePreventRemove(dirty && !pending && !discarded, ({ repeat }) => {
     Alert.alert('Discard your changes?', `${what} hasn't been used yet.`, [
       { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: repeat },
+      // The flag goes false with the action, as the hook expects, so the screen isn't left half-protected.
+      { text: 'Discard', style: 'destructive', onPress: () => { setDiscarded(true); repeat(); } },
     ]);
   });
   return (go) => setPending({ go });

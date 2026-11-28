@@ -65,6 +65,7 @@ export default function Lookup() {
       if (cancelled || !product) return;
 
       updateDraft({
+        ...(code && { method: 'barcode' as const }),
         ...(product.barcode && { barcode: product.barcode }), ...(alias && { barcode: alias }),
         name: product.name, brand: product.brand, source: product.source, sourceUrl: product.sourceUrl, fetchedAt: product.fetchedAt,
         // By name we don't know what kind of product it is: the review screen asks.

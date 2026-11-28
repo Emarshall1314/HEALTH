@@ -15,7 +15,7 @@ import type { EvidenceLevel, HistoryOfUse } from '../src/engine/types';
 import { Seed, today } from './lib/model';
 import { importCosing, importEdLists, importFdaColors, importHotlist, importIarc, importManualMarket, importProp65 } from './sources/hazards';
 import { applyEvidence } from './sources/evidence';
-import { enrichCas } from './sources/pubchem';
+import { enrichCas, enrichCasByName } from './sources/pubchem';
 import { loadTaxonomies } from './sources/taxonomies';
 
 const OUT = join(__dirname, 'out');
@@ -79,6 +79,7 @@ async function main() {
   const seed = new Seed();
   await loadTaxonomies(seed, { foodCount: arg('food', 1300), beautyCount: arg('beauty', 1300) });
   await enrichCas(seed);
+  await enrichCasByName(seed);
   await importIarc(seed);
   await importCosing(seed);
   await importEdLists(seed);

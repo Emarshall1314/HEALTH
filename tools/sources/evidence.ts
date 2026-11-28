@@ -217,6 +217,31 @@ export async function applyEvidence(seed: Seed) {
     }
   }
 
+  // ---- EU CosIng data recorded on another Open Beauty Facts entry for the same substance (by CAS or any name) ----
+  const obfByKey = new Map<string, string>();
+  for (const [tag, e] of Object.entries(obfIng)) {
+    if (!en(e.cosing as Lang)) continue;
+    for (const c of casList(en(e.cas as Lang)?.replace(/\s*\/\s*/g, ';'))) if (!obfByKey.has(`cas:${c}`)) obfByKey.set(`cas:${c}`, tag);
+    for (const n of Object.values((e.name as Lang | undefined) ?? {})) { const k = `name:${normalizeName(n)}`; if (!obfByKey.has(k)) obfByKey.set(k, tag); }
+  }
+  const namesOf = new Map<string, string[]>();
+  for (const s of seed.synonyms.values()) if (s.type === 'INCI' || s.type === 'common') { const l = namesOf.get(s.ingredient_id) ?? []; l.push(s.text_normalized); namesOf.set(s.ingredient_id, l); }
+  let cosingByName = 0;
+  for (const ing of seed.ingredients.values()) {
+    if (ing.undisclosed_mixture || ing.sourceTags.some((t) => en(obfIng[t]?.cosing as Lang))) continue;
+    const keys = [...casList(ing.cas_number).map((c) => `cas:${c}`), ...[ing.canonical_name, ing.inci_name ?? ''].map((n) => `name:${normalizeName(n)}`), ...(namesOf.get(ing.id) ?? []).map((n) => `name:${n}`)];
+    const tag = keys.map((k) => obfByKey.get(k)).find(Boolean);
+    if (!tag) continue;
+    const b = obfIng[tag];
+    const cosing = en(b.cosing as Lang)!;
+    const restriction = en(b.inci_restriction as Lang);
+    if (restriction) add(ing.id, { level: 'moderate', text: `Restricted in EU cosmetics after a safety opinion (${restriction.split(/\s+/)[0]})`, url: cosingUrl(cosing) });
+    else add(ing.id, { level: 'limited', text: 'Listed in the EU cosmetic ingredient inventory (CosIng)', url: cosingUrl(cosing) });
+    const fns = en(b.inci_functions as Lang);
+    if (fns) use(ing.id, 'cosmetic', words(fns));
+    cosingByName++;
+  }
+
   // ---- the same substance under another entry: CI colour <-> E-number (OFF colour_index), and tools/data/evidence_aliases.csv ----
   const sameAs: [string, string][] = [];
   for (const a of Object.values(offAdd)) {
@@ -239,6 +264,46 @@ export async function applyEvidence(seed: Seed) {
   }
 
   for (const [id, other] of sameAs) if (seed.ingredients.has(id) && !summary.has(id) && summary.has(other)) summary.set(id, summary.get(other)!);
+
+  // ---- group names ("parabens", "silicones", "rice") take what their members have ----
+  const nameOfTag = (tag: string) => en((offIng[tag]?.name ?? obfIng[tag]?.name ?? offAdd[tag]?.name) as Lang) ?? tag.replace(/^en:/, '').replace(/-/g, ' ');
+  let groups = 0;
+  for (const ing of seed.ingredients.values()) {
+    if (ing.undisclosed_mixture) continue;
+    const childTags = [...new Set(ing.sourceTags.flatMap((t) => [...((offIng[t]?.children as string[]) ?? []), ...((obfIng[t]?.children as string[]) ?? []), ...((offAdd[t]?.children as string[]) ?? [])]))];
+    if (!childTags.length) continue;
+    const pageTag = ing.sourceTags[0];
+    if (!summary.has(ing.id)) {
+      const names = childTags.slice(0, 4).map(nameOfTag);
+      summary.set(ing.id, { text: `Covers ${childTags.length} kinds, such as ${names.slice(0, -1).join(', ')}${names.length > 1 ? ' and ' : ''}${names.at(-1)}.`, url: offIng[pageTag] ? offUrl('ingredients', pageTag) : `https://world.openbeautyfacts.org/facets/ingredients/${pageTag.replace(/^en:/, '')}` });
+    }
+    if ((basis.get(ing.id) ?? []).length) continue;
+    // Foods: kinds of it in a national composition table.
+    const withCode = childTags.find((t) => en(offIng[t]?.usda_fdc_code as Lang) || en(offIng[t]?.ciqual_food_code as Lang));
+    if (withCode) {
+      const usda = en(offIng[withCode].usda_fdc_code as Lang);
+      add(ing.id, { level: 'moderate', text: `A common food: kinds of it (such as ${nameOfTag(withCode).toLowerCase()}) are in national food composition tables`, url: usda ? `https://fdc.nal.usda.gov/food-details/${usda}/nutrients` : `https://ciqual.anses.fr/#/aliments/${en(offIng[withCode].ciqual_food_code as Lang)}` });
+      groups++;
+      continue;
+    }
+    // Others: the evidence its members have, at most "moderate" (a group isn't one well-studied substance).
+    const members = childTags.map((t) => seed.byTagId(t)).filter((id): id is string => !!id && id !== ing.id && (basis.get(id) ?? []).length > 0);
+    if (members.length >= 2) {
+      const best = members.map((id) => basis.get(id)!.sort((x, y) => RANK[y.level] - RANK[x.level])[0]);
+      const level: EvidenceLevel = best.filter((b) => RANK[b.level] >= RANK.moderate).length >= best.length / 2 ? 'moderate' : 'limited';
+      const names = members.slice(0, 3).map((id) => seed.ingredients.get(id)!.canonical_name.toLowerCase());
+      add(ing.id, { level, text: `A group: its members (${names.join(', ')}${members.length > 3 ? ', …' : ''}) are individually reviewed or listed`, url: best[0].url });
+      groups++;
+    }
+  }
+
+  // ---- foods still without a summary: what kind of food it is (OFF taxonomy parent) ----
+  for (const ing of seed.ingredients.values()) {
+    if (summary.has(ing.id) || ing.undisclosed_mixture) continue;
+    const tag = ing.sourceTags.find((t) => offIng[t]);
+    const parent = tag ? ((offIng[tag].parents as string[] | undefined) ?? [])[0] : undefined;
+    if (tag && parent && offIng[parent]?.name) summary.set(ing.id, { text: `A kind of ${nameOfTag(parent).toLowerCase()}.`, url: offUrl('ingredients', tag) });
+  }
 
   // ---- write onto the entries ----
   const counts: Record<string, number> = {};
@@ -263,5 +328,6 @@ export async function applyEvidence(seed: Seed) {
     }
     counts[ing.evidence_level] = (counts[ing.evidence_level] ?? 0) + 1;
   }
+  console.log(`Evidence: CosIng via another entry ${cosingByName}, groups ${groups}`);
   console.log(`Evidence: FDA food substances matched ${fdaMatched} (${prohibited} prohibited), PubChem descriptions ${pubchem}/${needPubchem.length}, summaries ${withSummary}, levels ${JSON.stringify(counts)}`);
 }

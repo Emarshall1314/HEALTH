@@ -1,5 +1,11 @@
-/** Engine tests run in plain Node: the engine has no React or native deps. */
-module.exports = {
+/**
+ * Two projects:
+ * - engine: the pure TypeScript engine, data layer and lookups, in plain Node.
+ * - ui: the real screens and navigation (expo-router testing library) with native modules replaced by
+ *   stand-ins and the real shipped seed.db on node:sqlite. Run one with `npx jest --selectProjects ui`.
+ */
+const engine = {
+  displayName: 'engine',
   testEnvironment: 'node',
   roots: ['<rootDir>/src', '<rootDir>/fixtures'],
   testMatch: ['**/__tests__/**/*.test.ts'],
@@ -9,3 +15,13 @@ module.exports = {
     }],
   },
 };
+
+const ui = {
+  displayName: 'ui',
+  preset: 'jest-expo',
+  roots: ['<rootDir>/src/__ui_tests__'],
+  testMatch: ['**/*.test.tsx'],
+  setupFilesAfterEnv: ['<rootDir>/src/__ui_tests__/setup.tsx'],
+};
+
+module.exports = { projects: [engine, ui] };

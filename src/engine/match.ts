@@ -68,8 +68,14 @@ function wordIndex(store: IngredientStore): WordIndex {
   return idx;
 }
 
-export function matchOne(item: ParsedItem, store: IngredientStore, rubric: Rubric = defaultRubric): MatchResult {
-  const children = item.children.map((c) => matchOne(c, store, rubric));
+/** Spelling attempts left for one list (shared by its items). */
+export interface MatchBudget { spell: number }
+
+// A rubric delivered by an older update may not have the budget yet: use the built-in one then.
+const spellBudget = (rubric: Rubric): MatchBudget => ({ spell: rubric.matching.spell_budget_per_list ?? defaultRubric.matching.spell_budget_per_list });
+
+export function matchOne(item: ParsedItem, store: IngredientStore, rubric: Rubric = defaultRubric, budget: MatchBudget = spellBudget(rubric)): MatchResult {
+  const children = item.children.map((c) => matchOne(c, store, rubric, budget));
   const key = normalizeName(item.name);
   const base = { item, children };
 
@@ -104,7 +110,7 @@ export function matchOne(item: ParsedItem, store: IngredientStore, rubric: Rubri
   };
   const index = wordIndex(store);
   const ocr = ocrFixes(key);
-  const spelled = [key, ...ocr].flatMap((c) => index.corrections(c, spell).map((fixed) => ({ from: c, fixed })));
+  const spelled = budget.spell-- > 0 ? [key, ...ocr].flatMap((c) => index.corrections(c, spell).map((fixed) => ({ from: c, fixed }))) : [];
   const tries = [...ocr.map((c) => ({ from: c, fixed: c })), ...spelled];
   const hits = new Map<string, { ing: Ingredient; as: string }>();
   for (const t of tries) {
@@ -147,5 +153,6 @@ export function matchOne(item: ParsedItem, store: IngredientStore, rubric: Rubri
 }
 
 export function match(items: ParsedItem[], store: IngredientStore, rubric: Rubric = defaultRubric): MatchResult[] {
-  return items.map((i) => matchOne(i, store, rubric));
+  const budget = spellBudget(rubric);
+  return items.map((i) => matchOne(i, store, rubric, budget));
 }

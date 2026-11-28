@@ -77,20 +77,26 @@ async function annex(no: string): Promise<{ rows: AnnexRow[]; updated: string }>
   };
 }
 
+/** "Copper (nano)": the entry covers the nanomaterial only, which shares its CAS number with the ordinary form. */
+const nanoOnly = (r: AnnexRow) => /\(nano\)|\bnanomaterial|\bnano\b/i.test(`${r['Chemical name / INN'] ?? ''} ${r['Name of Common Ingredients Glossary'] ?? ''}`);
+
 function annexKeys(r: AnnexRow) {
   return {
-    cas: casList(r['CAS Number']),
+    cas: nanoOnly(r) ? [] : casList(r['CAS Number']),
     names: [
       r['Chemical name / INN'] ?? '',
       ...(r['Name of Common Ingredients Glossary'] ?? '').split('/'),
       ...(r['Identified INGREDIENTS or substances e.g.'] ?? '').split(','),
-    ].map((x) => x.trim()).filter((x) => x.length > 2 && x.length < 120),
+    ].map((x) => x.trim()).filter((x) => x.length > 2 && x.length < 120 && (!nanoOnly(r) || /nano/i.test(x))),
   };
 }
 
 function annexIds(seed: Seed, r: AnnexRow): Set<string> {
   const ids = new Set<string>();
-  for (const cas of casList(r['CAS Number'])) {
+  // Nano entries list the plain INCI names ("COLLOIDAL GOLD") but cover only the nanomaterial, which EU labels
+  // must mark "(nano)". Our entries are the ordinary forms, so a nano row matches none of them.
+  if (nanoOnly(r)) return ids;
+  for (const cas of nanoOnly(r) ? [] : casList(r['CAS Number'])) {
     const id = seed.resolve({ cas: [cas] });
     if (id) ids.add(id);
   }
@@ -118,7 +124,8 @@ export async function importCosing(seed: Seed) {
     // "Petrolatum, except if the full refining history is known…" or "…when used in hair dye products"
     // is a conditional ban: record it as a restriction, not a ban.
     const chem = r['Chemical name / INN'] ?? '';
-    const conditional = /\b(except|unless|when used|provided that)\b/i.test(chem);
+    // "Butane, if it contains >= 0.1% butadiene" (and ~350 petroleum/coal-tar rows like it) is conditional too.
+    const conditional = /\b(except|unless|when used|provided that|if (?:it|they) contains?)\b/i.test(chem);
     for (const use of ['leave-on', 'rinse-off'] as MarketUse[]) {
       seed.addRef({ ...annexKeys(r), market: {
         market: 'EU', use, status: conditional ? 'restricted' : 'banned',
@@ -259,6 +266,7 @@ export function importProp65(seed: Seed) {
   for (const r of rows.slice(h + 1)) {
     if (cDel >= 0 && r[cDel]?.trim()) continue;
     const name = r[cName] ?? '';
+    if (/\bdelisted\b/i.test(name)) continue; // "Saccharin, sodium  Delisted January 17, 2003": no longer listed
     const tox = (r[cTox] ?? '').toLowerCase();
     const route: Route = /airborne|inhal|respirable/i.test(name) ? 'inhalation' : 'any';
     if (tox.includes('cancer')) seed.addRef({ cas: casList(r[cCas]), names: [name], flag: { authority: 'Prop 65', classification: 'cancer', route, detail: name, as_of: listDate, source_url: P65_PAGE } });
@@ -291,6 +299,19 @@ export function importHotlist(seed: Seed) {
       .filter((x) => x.length > 2 && !/^see\b/i.test(x) && !GENERIC_NAME.test(x)),
   });
   let banned = 0, restricted = 0, leaveOnBans = 0;
+  // A row listing many CAS numbers ("Boric acid and its salts": 11) can carry one another list uses for an
+  // unrelated substance (68130-12-1 is PEG-5 DEDM hydantoin in CosIng). There, a CAS match must share a word.
+  const STOP = new Set(['acid', 'and', 'its', 'salts', 'the', 'with', 'compounds', 'of', 'sodium', 'potassium', 'calcium']);
+  const words = (s: string) => new Set(s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w)));
+  const idsFor = (keys: { cas: string[]; names: string[] }) => {
+    const byName = seed.resolveAll({ names: keys.names });
+    const rowWords = new Set(keys.names.flatMap((n) => [...words(n)]));
+    for (const id of seed.resolveAll({ cas: keys.cas })) {
+      const name = seed.ingredients.get(id)?.canonical_name ?? '';
+      if (keys.cas.length <= 3 || [...words(name)].some((w) => rowWords.has(w))) byName.add(id);
+    }
+    return byName;
+  };
 
   // Table 1: prohibited in all cosmetics. Columns: ingredient, CAS, synonyms.
   for (const cells of rowsOf(tables[0] ?? '')) {
@@ -299,8 +320,7 @@ export function importHotlist(seed: Seed) {
     for (const use of ['leave-on', 'rinse-off'] as MarketUse[]) {
       const market = { market: 'CA' as const, use, status: 'banned' as const, reason: `Prohibited in cosmetics (Health Canada Cosmetic Ingredient Hotlist): ${cells[0]}`, source_url: HOTLIST_PAGE, as_of: asOf };
       seed.addRef({ ...keys, market });
-      const id = seed.resolve(keys);
-      if (id) seed.addMarket({ ingredient_id: id, ...market });
+      for (const id of idsFor(keys)) seed.addMarket({ ingredient_id: id, ...market });
     }
     banned++;
   }
@@ -319,22 +339,23 @@ export function importHotlist(seed: Seed) {
     const text = e.conditions.join(' ').replace(/\s+/g, ' ').trim();
     if (/^see\b/i.test(text)) continue; // cross-reference to another entry
     const keys = keysOf(e.name, e.cas, e.syn);
-    const id = seed.resolve(keys);
+    // "Retinol and its esters": every entry it names (retinol, retinyl palmitate...), not just the first.
+    const ids = idsFor(keys);
     const summary = text.slice(0, 220);
     const flag = { authority: 'Health Canada hotlist', classification: 'restricted', route: 'dermal' as const, detail: `${e.name}: ${summary}`, as_of: asOf, source_url: HOTLIST_PAGE };
     seed.addRef({ ...keys, flag });
-    if (id) seed.addFlag({ ingredient_id: id, ...flag });
+    for (const id of ids) seed.addFlag({ ingredient_id: id, ...flag });
     const noLeaveOn = /not permitted in leave-on/i.test(text);
     if (noLeaveOn) {
       const market = { market: 'CA' as const, use: 'leave-on' as MarketUse, status: 'banned' as const, reason: `Not permitted in leave-on cosmetics (Health Canada hotlist): ${e.name}`, source_url: HOTLIST_PAGE, as_of: asOf };
       seed.addRef({ ...keys, market });
-      if (id) seed.addMarket({ ingredient_id: id, ...market });
+      for (const id of ids) seed.addMarket({ ingredient_id: id, ...market });
       leaveOnBans++;
     }
     for (const use of (noLeaveOn ? ['rinse-off'] : ['leave-on', 'rinse-off']) as MarketUse[]) {
       const market = { market: 'CA' as const, use, status: 'restricted' as const, reason: `Restricted (Health Canada hotlist): ${summary}`, source_url: HOTLIST_PAGE, as_of: asOf };
       seed.addRef({ ...keys, market });
-      if (id) seed.addMarket({ ingredient_id: id, ...market });
+      for (const id of ids) seed.addMarket({ ingredient_id: id, ...market });
     }
     restricted++;
   }

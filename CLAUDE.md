@@ -19,7 +19,9 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
 - `fixtures/` label texts and the test ingredient store · `rubric.json` scoring rules
 
 ## Commands
-- `npm test` (Jest, engine only) · `npm run typecheck` · `npm run lint`
+- `npm test` runs two Jest projects: `engine` (engine, data, lookups in Node) and `ui` (the real app/ screens and
+  navigation via expo-router/testing-library; native modules are stand-ins in src/__ui_tests__/setup.tsx, the database
+  is the shipped seed.db on node:sqlite). Add a flow test there for any navigation or screen change. · `npm run typecheck` · `npm run lint`
 - `EXPO_OFFLINE=1 npx expo install <pkg>` when api.expo.dev is unreachable
 - APK is arm64-v8a only (app.json expo-build-properties `buildArchs`); add `x86_64` there to run on an emulator.
 - `npx expo run:android` builds and installs over USB; `npx eas-cli@latest build -p android --profile preview` builds an APK in the cloud
@@ -64,6 +66,9 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   "may contain" stays cross-contact. One-ingredient-per-line lists are split on line breaks (parse.linesToCommas).
 - Built-in summaries and evidence levels come from public data at build time, no AI (tools/sources/evidence.ts): each
   evidence level rests on a listed review/listing stored in ingredients.evidence_basis (JSON [{text,url}]), shown on the
-  ingredient screen. Run seeds with `npm run seed -- --food 1500 --beauty 1300` (the shipped size).
+  ingredient screen. Run seeds with `npm run seed -- --food 1500 --beauty 1300` (the shipped size). Hazard-list matching
+  rules learned the hard way: FDA 'delisted' colours are not bans; EU Annex II 'if it contains…' rows are conditional;
+  '(nano)' rows match nothing (nano shares the CAS); a list row with many CAS numbers needs a shared word to match;
+  Prop 65 rows marked delisted are skipped; PubChem name->CAS only when the name is one of the top 5 synonyms.
 - Screen-level crashes show app/_layout.tsx ErrorBoundary (message + stack) instead of closing the app.
 - "Don't use" on an AI entry (setEntryUsed) sticks: it is never refreshed or re-created; "Use again" undoes it.
