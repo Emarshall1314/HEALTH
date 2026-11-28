@@ -5,6 +5,6 @@ import { useLocalSearchParams } from 'expo-router';
 import { Camera } from '../src/ui/Camera';
 
 export default function CameraStep() {
-  const { mode } = useLocalSearchParams<{ mode?: 'label' | 'nutrition' }>();
-  return <Camera initialMode={mode === 'nutrition' ? 'nutrition' : 'label'} step />;
+  const { mode, append } = useLocalSearchParams<{ mode?: 'label' | 'nutrition'; append?: string }>();
+  return <Camera initialMode={mode === 'nutrition' ? 'nutrition' : 'label'} step append={append === '1'} />;
 }

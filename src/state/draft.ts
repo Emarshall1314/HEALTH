@@ -21,6 +21,11 @@ export interface Draft {
   photoUri?: string;
   /** OCR of the nutrition panel, before you check it in the form. */
   nutritionOcr?: string;
+  /** Label photos joined into the text so far, and what the last join changed (shown on the check screen). */
+  photos?: number;
+  lastJoin?: { added: number; improved: number };
+  /** Bumped whenever something other than the check screen rewrites the text (a joined photo). */
+  textRev?: number;
   /** History row for this scan, once saved; later changes update it instead of adding another. */
   scanId?: number;
   /** When the product data was fetched (barcode path), to show how old crowd data is. */

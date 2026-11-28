@@ -7,7 +7,13 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, PanResponder, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { findRegion, textInBox, type Box } from '../src/scan/findRegion';
-import { updateDraft } from '../src/state/draft';
+import { useSQLiteContext } from 'expo-sqlite';
+
+import { ingredientStore } from '../src/data/db';
+import { normalizeName } from '../src/engine/normalize';
+import { mergeReadings } from '../src/scan/mergeText';
+import { getDraft, updateDraft } from '../src/state/draft';
+import { goToReview } from '../src/ui/nav';
 import { Button } from '../src/ui/Button';
 import { Ionicons } from '../src/ui/kit';
 import { colors, radius, space, type } from '../src/ui/theme';
@@ -27,7 +33,8 @@ const toView = (b: Box, f: Fit): Rect => ({ x: f.ox + b.left * f.scale, y: f.oy 
 const toImage = (r: Rect, f: Fit): Box => ({ left: (r.x - f.ox) / f.scale, top: (r.y - f.oy) / f.scale, right: (r.x + r.w - f.ox) / f.scale, bottom: (r.y + r.h - f.oy) / f.scale });
 
 export default function Crop() {
-  const { uri, w, h, purpose } = useLocalSearchParams<{ uri: string; w: string; h: string; purpose: 'label' | 'nutrition' }>();
+  const { uri, w, h, purpose, append } = useLocalSearchParams<{ uri: string; w: string; h: string; purpose: 'label' | 'nutrition'; append?: string }>();
+  const db = useSQLiteContext();
   const imgW = Number(w), imgH = Number(h);
   const [st, setSt] = useState<{ r: Rect; f: Fit } | null>(null);
   const [ocr, setOcr] = useState<OcrText | null>(null);
@@ -104,8 +111,17 @@ export default function Crop() {
         updateDraft({ nutritionOcr: text });
         router.replace('/nutrition');
       } else {
-        updateDraft({ text, photoUri: uri, method: 'label photo', source: undefined, sourceUrl: undefined });
-        router.replace('/review');
+        if (append === '1') {
+          // Another side of the same bottle: join it to what the check screen has, keeping the complete readings.
+          const store = ingredientStore(db);
+          const d = getDraft();
+          const merged = mergeReadings(d.text, text, (name) => !!store.findExact(normalizeName(name)));
+          updateDraft({ text: merged.text, photos: (d.photos ?? 1) + 1, lastJoin: { added: merged.added, improved: merged.improved }, textRev: (d.textRev ?? 0) + 1 });
+          goToReview();
+        } else {
+          updateDraft({ text, photoUri: uri, method: 'label photo', source: undefined, sourceUrl: undefined, photos: 1, lastJoin: undefined });
+          router.replace('/review');
+        }
       }
     } catch (e) {
       setError((e as Error).message);

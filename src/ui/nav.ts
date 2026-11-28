@@ -18,6 +18,16 @@ export function photoStep(mode: 'label' | 'nutrition', how: 'push' | 'replace' =
   else router.push(href);
 }
 
+/** Another photo of the same list (the other side of a rounded bottle): its reading is joined to the current one. */
+export function addLabelPhoto() {
+  router.push({ pathname: '/camera', params: { mode: 'label', append: '1' } });
+}
+
+/** Back to the check screen already in the stack (after adding a photo). */
+export function goToReview() {
+  router.dismissTo('/review');
+}
+
 /** Retake: return to the camera this photo came from, or open one in its place. */
 export function retake(mode: 'label' | 'nutrition', previousRoute: string | undefined) {
   if (previousRoute === 'camera' || (mode === 'label' && previousRoute === 'index')) router.back();

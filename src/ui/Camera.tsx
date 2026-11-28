@@ -24,7 +24,8 @@ const HINT: Record<Mode, string> = {
 };
 
 /** `step`: a photo for the scan in progress (keeps its barcode and name); no switch, no "type it". */
-export function Camera({ initialMode = 'barcode', step = false }: { initialMode?: Mode; step?: boolean }) {
+/** `append`: another photo of the same list, joined to the reading so far. */
+export function Camera({ initialMode = 'barcode', step = false, append = false }: { initialMode?: Mode; step?: boolean; append?: boolean }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   // Only the screen in view runs the camera: one behind another screen would keep reading barcodes
   // and hold the camera the next screen needs.
@@ -58,7 +59,7 @@ export function Camera({ initialMode = 'barcode', step = false }: { initialMode?
       if (!pic) return;
       // A new scan starts here; a photo step leaves the scan as it is until the photo is actually used (back out and nothing changed).
       if (mode === 'label' && !step) resetDraft({ method: 'label photo' });
-      router.push({ pathname: '/crop', params: { uri: pic.uri, w: String(pic.width), h: String(pic.height), purpose: mode } });
+      router.push({ pathname: '/crop', params: { uri: pic.uri, w: String(pic.width), h: String(pic.height), purpose: mode, ...(append && { append: '1' }) } });
     } finally {
       setBusy(false);
     }
@@ -98,7 +99,7 @@ export function Camera({ initialMode = 'barcode', step = false }: { initialMode?
           ))}
         </View>
         <View style={styles.hint} pointerEvents="none">
-          <Text style={styles.hintText}>{HINT[mode]}</Text>
+          <Text style={styles.hintText}>{append ? 'Turn the bottle and photograph the rest of the list' : HINT[mode]}</Text>
         </View>
       </View>
 

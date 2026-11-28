@@ -372,3 +372,39 @@ describe('more of the result screen', () => {
     await waitFor(() => expect(share).toHaveBeenCalled());
   });
 });
+
+describe('rounded bottle: two photos joined', () => {
+  it('photo, then "Add a photo of the other side", returns to the same check screen with both readings joined', async () => {
+    const ocr = jest.requireMock('@infinitered/react-native-mlkit-text-recognition').recognizeText as jest.Mock;
+    const reading = (lines: string[]) => {
+      const ls = lines.map((text, k) => ({ text, frame: { left: 100, top: 300 + k * 45, right: 900, bottom: 340 + k * 45 } }));
+      return { text: lines.join('\n'), blocks: [{ text: lines.join('\n'), frame: { left: 100, top: 300, right: 900, bottom: 340 + lines.length * 45 }, lines: ls }] };
+    };
+    ocr.mockResolvedValueOnce(reading(['Pleiende håndkrem. Ingredi', 'ua, Coco-Caprylate/Caprate, Mangifera ndica Seed &', 'Bcerin, Glyceryl Stearate, Parfum, Rosa Ca', 'Bed Oil, Tocopherol, Limonene, Ger', 'tonellol, Citral.']))
+      .mockResolvedValueOnce(reading(['håndkrem. Ingredients:', 'Caprylate/Caprate, Mangifera Indica Seed Butter,', 'Stearate, Parfum, Rosa Canina Fruit Oil,', 'Tocopherol, Limonene, Geraniol, Citronellol,', 'Citral.']));
+    const r = await start();
+    await press('Label photo');
+    await fireEvent.press(screen.getByLabelText('Take photo'));
+    await waitFor(() => expect(r.getPathname()).toBe('/crop'));
+    await fireEvent(screen.getByTestId('crop-stage'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 560 } } });
+    await press('Use this text');
+    await waitFor(() => expect(r.getPathname()).toBe('/review'), { timeout: 10000 });
+
+    await press('Add a photo of the other side');
+    await waitFor(() => expect(r.getPathname()).toBe('/camera'));
+    expect(await screen.findByText('Turn the bottle and photograph the rest of the list')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Take photo'));
+    await waitFor(() => expect(r.getPathname()).toBe('/crop'));
+    await fireEvent(screen.getByTestId('crop-stage'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 560 } } });
+    await press('Use this text');
+    await waitFor(() => expect(r.getPathname()).toBe('/review'), { timeout: 10000 });
+
+    expect(stack(r)).toEqual(['index', 'review']); // back to the same check screen, nothing stacked
+    expect(await screen.findByText(/^Joined your photos/)).toBeTruthy();
+    expect(screen.getByText('Read from your 2 photos')).toBeTruthy();
+    const text = screen.getByPlaceholderText(/Paste or type the ingredient list/).props.value as string;
+    for (const want of ['Mangifera Indica Seed Butter', 'Rosa Canina Fruit Oil', 'Geraniol', 'Citronellol']) expect(text).toContain(want);
+    expect(text).not.toMatch(/tonellol,|Rosa Ca Bed/);
+    expect(alerts()).toEqual([]);
+  });
+});

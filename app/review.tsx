@@ -1,7 +1,8 @@
 // Check the ingredient text before scoring. Recognised names are confirmed, auto-corrected ones show
 // what they were matched as, and near-misses offer a one-tap fix that the app remembers.
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useMemo, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { addLearnedSynonym, ingredientStore } from '../src/data/db';
@@ -11,8 +12,8 @@ import type { MatchResult, UseType } from '../src/engine/types';
 import { bumpDataVersion, useDataVersion } from '../src/state/dataVersion';
 import { getDraft, updateDraft } from '../src/state/draft';
 import { Button } from '../src/ui/Button';
-import { goToResult, retake, useConfirmDiscard, usePreviousRoute } from '../src/ui/nav';
-import { Card, Ionicons, Pill, Screen, SectionTitle, Segmented } from '../src/ui/kit';
+import { addLabelPhoto, goToResult, retake, useConfirmDiscard, usePreviousRoute } from '../src/ui/nav';
+import { Card, Ionicons, Notice, Pill, Screen, SectionTitle, Segmented } from '../src/ui/kit';
 import { colors, displayName, radius, space, type } from '../src/ui/theme';
 
 const HEADER = /(ingredients?|ingr[eé]dients|ingredientes|ingredienti|zutaten|inci)\s*:/gi;
@@ -42,6 +43,13 @@ export default function Review() {
   const draft = getDraft();
   const previous = usePreviousRoute();
   const [text, setText] = useState(draft.text);
+  // A photo joined on the crop screen rewrote the text: show it.
+  const seenRev = useRef(draft.textRev ?? 0);
+  useFocusEffect(useCallback(() => {
+    const d = getDraft();
+    if ((d.textRev ?? 0) !== seenRev.current) { seenRev.current = d.textRev ?? 0; setText(d.text); }
+  }, []));
+  const addPhoto = () => { updateDraft({ text, useType }); addLabelPhoto(); };
   const [useType, setUseType] = useState<UseType | null>(draft.useType);
   const settled = useSettled(text);
   const leave = useConfirmDiscard(text.trim() !== '' && (text !== draft.text || useType !== draft.useType), 'The ingredient list');
@@ -69,12 +77,23 @@ export default function Review() {
       {draft.name && <Text style={type.title}>{displayName(draft.name)}</Text>}
 
       <View style={{ gap: space.sm }}>
-        <SectionTitle>{draft.method === 'label photo' ? 'Read from your photo' : 'Ingredients'}</SectionTitle>
+        <SectionTitle>{draft.method === 'label photo' ? ((draft.photos ?? 1) > 1 ? `Read from your ${draft.photos} photos` : 'Read from your photo') : 'Ingredients'}</SectionTitle>
         <TextInput
           style={styles.input} multiline value={text} onChangeText={setText} autoCorrect={false} autoCapitalize="none"
           placeholder="Paste or type the ingredient list, e.g. Water, Glycerin, Fragrance…" placeholderTextColor={colors.faint}
         />
+        {draft.method === 'label photo' && draft.lastJoin && (
+          <Notice tone="info" icon="images-outline">
+            {`Joined your photos: ${draft.lastJoin.added} ingredient${draft.lastJoin.added === 1 ? '' : 's'} added from the new one, ${draft.lastJoin.improved} completed. Check the list.`}
+          </Notice>
+        )}
         {draft.method === 'label photo' && <Text style={type.small}>Fix anything the camera misread. Spelling slips are usually corrected for you.</Text>}
+        {draft.method === 'label photo' && (
+          <Button label="Add a photo of the other side" kind="secondary" icon="camera-outline" onPress={addPhoto} />
+        )}
+        {draft.method === 'label photo' && (draft.photos ?? 1) === 1 && (
+          <Text style={type.small}>Rounded bottle or tube? The edges of each line get lost. Turn it and add a second photo; the two readings are joined.</Text>
+        )}
       </View>
 
       {secs.length > 0 && (
