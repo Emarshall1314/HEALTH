@@ -122,12 +122,15 @@ export function scoreProduct(
   }
   if (ctx.useType === 'ingested') caps.push(...foodCaps(leaves, rubric));
   // Everything that limits this product, most serious first (shown even when the score is already lower).
-  const issues = [...caps].sort((a, b) => a.value - b.value).map((c) => `${c.ingredient === PRODUCT ? '' : `${c.ingredient}: `}${c.reasons.join(', ')}`);
+  const describe = (c: (typeof caps)[number]) => `${c.ingredient === PRODUCT ? '' : `${c.ingredient}: `}${c.reasons.join(', ')}`;
+  const sortedCaps = [...caps].sort((a, b) => a.value - b.value);
+  const issues = sortedCaps.map(describe);
   let cap: ProductScore['cap'];
   if (score !== null) {
     const binding = caps.filter((c) => score! > c.value).sort((a, b) => a.value - b.value);
     if (binding.length) {
-      cap = { ...binding[0], also: binding.slice(1).map((c) => `${c.ingredient === PRODUCT ? '' : `${c.ingredient}: `}${c.reasons.join(', ')}`) };
+      // "Also" lists every other problem, not only ceilings reached: a trans-fat cap shouldn't hide "sugar first".
+      cap = { ...binding[0], also: sortedCaps.filter((c) => c !== binding[0]).map(describe) };
       score = binding[0].value;
     }
   }

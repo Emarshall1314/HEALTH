@@ -1,6 +1,8 @@
 // Sanity checks against the real shipped database: does the score match common sense?
 import { ingredientStore, migrate } from '../db';
 import { analyse } from '../../pipeline';
+import { dietFit, dietList } from '../../engine/diet';
+import { defaultRubric } from '../../engine/rubric';
 import { seedCopy } from '../../test-utils/fakeExpoDb';
 
 const SNACK_CAKE = 'Ingredients: Sugar, enriched bleached wheat flour (wheat flour, niacin, reduced iron, thiamine mononitrate, riboflavin, folic acid), high fructose corn syrup, palm oil, partially hydrogenated soybean oil, water, dextrose, corn syrup solids, cocoa processed with alkali, whole eggs, modified corn starch. Contains 2% or less of: soy lecithin, mono- and diglycerides, sodium acid pyrophosphate, baking soda, salt, whey, nonfat milk, sodium stearoyl lactylate, polysorbate 60, artificial flavours, caramel colour, Red 40, Yellow 5, sorbic acid and TBHQ (preservatives).';
@@ -76,5 +78,22 @@ describe('FDA delisted colour additives are not ingredient bans', () => {
   it('cornstarch in a powder gets no ban note', () => {
     const r = analyse({ ingredientsText: 'Corn starch, talc-free mica, magnesium stearate, silica', useType: 'leave-on', homeMarket: 'CA', today: '2026-11-28' }, ingredientStore(db)).ingredients;
     expect(r.bannedElsewhere.filter((n) => n.market === 'US')).toEqual([]);
+  });
+});
+
+describe('fortified cereal (vitamins and minerals added)', () => {
+  const db = seedCopy();
+  beforeAll(async () => { await migrate(db); });
+  const CEREAL = 'Whole wheat, sugar, invert sugar syrup, barley malt extract, salt, molasses, nicotinic acid, iron, pantothenic acid, folic acid, vitamin B6, riboflavin from Bacillus subtilis';
+  const s = () => analyse({ ingredientsText: CEREAL, useType: 'ingested', homeMarket: 'CA', today: '2026-11-28' }, ingredientStore(db)).ingredients;
+
+  it('the six added nutrients are counted apart from the six ingredients', () => {
+    expect(s().kitchen).toMatchObject({ kitchen: ['whole wheat', 'sugar', 'barley malt extract', 'salt', 'molasses'], unfamiliar: ['invert sugar syrup'] });
+    expect(s().kitchen!.nutrients).toHaveLength(6);
+  });
+  it('riboflavin added as a vitamin is not an ultra-processing marker (although it is also E101, a colour)', () => {
+    const fit = dietFit(dietList(defaultRubric).find((d) => d.id === 'whole-food')!, s(), { nutriments: null, novaGroup: 4 }, defaultRubric);
+    expect(fit.conflicts.map((c) => c.ingredient)).not.toContain('Riboflavin from Bacillus subtilis');
+    expect(fit.reasons.join(' ')).not.toMatch(/12 ingredients/);
   });
 });

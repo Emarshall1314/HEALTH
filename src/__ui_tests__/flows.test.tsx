@@ -55,6 +55,12 @@ describe('scoring', () => {
     expect(alerts()).toEqual([]); // nothing to discard: the list was used
   });
 
+  it('a fortified cereal says its added vitamins and minerals are not counted as ingredients', async () => {
+    const r = await start();
+    await typeAndScore(r, 'Whole wheat, sugar, invert sugar syrup, barley malt extract, salt, molasses, nicotinic acid, iron, pantothenic acid, folic acid, vitamin B6, riboflavin from Bacillus subtilis', 'Food');
+    expect(await screen.findByText(/5 of 6 ingredients are things you'd cook with.*The 6 added vitamins and minerals aren't counted either way/)).toBeTruthy();
+  });
+
   it('a junk-food list scores low and explains why', async () => {
     const r = await start();
     await typeAndScore(r, 'Sugar, enriched wheat flour, palm oil, high fructose corn syrup, partially hydrogenated soybean oil, Red 40, Yellow 5, TBHQ', 'Food');

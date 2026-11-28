@@ -1,7 +1,7 @@
 // How well a food fits a diet. Pure; every number comes from rubric.json "diets".
 import type { Nutriments } from './nutrition';
 import { defaultRubric, type Rubric } from './rubric';
-import { traitsOf, type Trait } from './traits';
+import { kitchenClass, kitchenClassFromName, traitsOf, type Trait } from './traits';
 import type { ProductScore } from './types';
 
 type ForbidRule = string | { trait: string; except: string[] };
@@ -53,13 +53,14 @@ const word = (t: string) => TRAIT_WORDS[t] ?? t;
 export const dietsConfig = (rubric: Rubric = defaultRubric) => (rubric as unknown as { diets: DietsConfig }).diets;
 export const dietList = (rubric: Rubric = defaultRubric) => dietsConfig(rubric).list;
 
-interface Leaf { name: string; weight: number; traits: Set<Trait> | null }
+interface Leaf { name: string; weight: number; traits: Set<Trait> | null; nutrient: boolean }
 
 function leavesOf(s: ProductScore): Leaf[] {
   return s.items.filter((i) => !i.isParent).map((i) => ({
     name: i.score?.name ?? i.name,
     weight: i.weight,
     traits: i.match.ingredient ? traitsOf(i.match.ingredient) : null,
+    nutrient: (i.match.ingredient ? kitchenClass(i.match.ingredient) : kitchenClassFromName(i.name)) === 'nutrient',
   }));
 }
 
@@ -101,9 +102,11 @@ function patternScore(def: Omit<DietDef, 'id' | 'label' | 'group' | 'kind' | 'pa
     score -= pts;
     if (pts) reasons.push({ pts, text: `Processing level NOVA ${ctx.novaGroup} of 4` });
   }
-  if (def.max_ingredients && leaves.length > def.max_ingredients) {
+  // Added vitamins and minerals don't make a food less whole: they aren't counted.
+  const counted = leaves.filter((l) => !l.nutrient).length;
+  if (def.max_ingredients && counted > def.max_ingredients) {
     score -= cfg.too_many_ingredients_points;
-    reasons.push({ pts: cfg.too_many_ingredients_points, text: `${leaves.length} ingredients (whole foods usually have few)` });
+    reasons.push({ pts: cfg.too_many_ingredients_points, text: `${counted} ingredients${counted < leaves.length ? ' plus added vitamins and minerals' : ''} (whole foods usually have few)` });
   }
   const top = leaves.slice(0, 3).filter((l) => def.favour?.some((f) => l.traits?.has(f as Trait)));
   if (top.length) {

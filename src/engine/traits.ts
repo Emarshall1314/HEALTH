@@ -68,6 +68,9 @@ export function traitsFromName(name: string): Trait[] {
 export function traitsOf(ing: Pick<Ingredient, 'canonical_name' | 'inci_name' | 'e_number' | 'traits'>): Set<Trait> {
   const t = new Set<Trait>([...(ing.traits ?? []) as Trait[], ...traitsFromName(`${ing.canonical_name} ${ing.inci_name ?? ''}`)]);
   if (ing.e_number) t.add('additive');
+  // A vitamin or mineral added for fortification isn't a marker of processing, even when the same substance
+  // is also a listed additive (riboflavin is E101, a colour). Allergen and diet traits stay.
+  if (NUTRIENT.test(ing.canonical_name.toLowerCase())) for (const x of ['upf-marker', 'additive', 'artificial-colour'] as Trait[]) t.delete(x);
   return t;
 }
 

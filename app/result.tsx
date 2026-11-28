@@ -128,9 +128,11 @@ export default function Result() {
         <View style={styles.kitchenRow}>
           <Ionicons name={s.kitchen.unfamiliar.length ? 'flask-outline' : 'restaurant-outline'} size={18} color={s.kitchen.unfamiliar.length ? colors.warn : colors.band.great} />
           <Text style={[type.small, { flex: 1, color: colors.text }]}>
-            {s.kitchen.unfamiliar.length
+            {(s.kitchen.unfamiliar.length
               ? `${s.kitchen.kitchen.length} of ${s.kitchen.kitchen.length + s.kitchen.unfamiliar.length} ingredients are things you'd cook with. Not kitchen ingredients: ${s.kitchen.unfamiliar.map(displayName).join(', ')}.`
-              : `All ${s.kitchen.kitchen.length} ingredients are things you'd cook with.`}
+              : `All ${s.kitchen.kitchen.length} ingredients are things you'd cook with.`)
+              + (s.kitchen.nutrients.length ? ` The ${s.kitchen.nutrients.length} added vitamin${s.kitchen.nutrients.length === 1 ? '' : 's'} and mineral${s.kitchen.nutrients.length === 1 ? '' : 's'} aren't counted either way.` : '')
+              + (s.kitchen.unknown.length ? ` ${s.kitchen.unknown.length} not recognised yet.` : '')}
           </Text>
         </View>
       )}
