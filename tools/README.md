@@ -25,16 +25,15 @@ After a rebuild, `tools/out/report.md` lists counts and the hazard-list substanc
 | 5. Review | CSV round-trip. Curated entries are applied last on every build and never overwritten. | `review.ts` → `data/curated.csv` |
 | 6. Bundle | `seed.db` with a `meta` table holding `seed_version`, `rubric_version`, `built_at`. | `tools/out/seed.db` |
 
-## Files you download by hand
+## Government lists saved by hand (committed)
 
-These two sites block automated downloads, so the pipeline doesn't try to get around that. Save them yourself into `tools/manual/` and rebuild:
+These two sites block automated downloads, so copies live in `tools/manual/` and are part of every build;
+app users never download anything. See `tools/manual/README.md` for sources and dates. Refresh about once a year.
 
-| File | From |
+| File | Contents |
 |---|---|
-| `tools/manual/p65chemicalslist.csv` | [OEHHA Prop 65 list](https://oehha.ca.gov/proposition-65/proposition-65-list), the "CSV" download link |
-| `tools/manual/hotlist.html` | [Health Canada Cosmetic Ingredient Hotlist](https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/cosmetic-ingredient-hotlist-prohibited-restricted-ingredients/hotlist.html), saved with your browser's "Save page as… (HTML only)" |
-
-The hotlist parser was written without seeing the saved page, so check the "Health Canada hotlist" line in the build output after adding it.
+| `tools/manual/p65chemicalslist.csv` | California Prop 65 list (cancer / reproductive), list date read from the file |
+| `tools/manual/hotlist.html` | Health Canada Cosmetic Ingredient Hotlist: prohibited table (banned in CA cosmetics) and restricted table (conditions, "not permitted in leave-on" becomes a leave-on ban). Saved from the page (a .mht unpacked to HTML is fine). |
 
 ## Hand-maintained data (`tools/data/`)
 

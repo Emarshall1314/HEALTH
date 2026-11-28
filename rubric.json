@@ -1,5 +1,5 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "All scoring numbers live here. Changing this file and bumping version re-scores everything.",
   "bands": [
     {
@@ -166,6 +166,17 @@
       "blocks_bonus": false,
       "label": "allowed with concentration limits (EU)",
       "meaning": "Permitted in cosmetics up to a maximum concentration."
+    },
+    {
+      "id": "hc_restricted",
+      "authority": "Health Canada hotlist",
+      "classification": "restricted",
+      "endpoint": "regulatory",
+      "penalty": 5,
+      "severity": "none",
+      "blocks_bonus": false,
+      "label": "restricted in Canadian cosmetics",
+      "meaning": "Allowed in cosmetics in Canada only under conditions (product types, maximum concentration, warnings)."
     }
   ],
   "market_rules": {

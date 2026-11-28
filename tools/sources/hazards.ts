@@ -237,6 +237,10 @@ export function importProp65(seed: Seed) {
   const file = join(MANUAL, 'p65chemicalslist.csv');
   if (!existsSync(file)) { console.warn(`Prop 65: SKIPPED. Download the CSV from ${P65_PAGE} to tools/manual/p65chemicalslist.csv`); return false; }
   const rows = csvRows(readFileSync(file, 'utf8'));
+  // The list's own date, e.g. "31-Jul-26", near the top.
+  const MONTHS: Record<string, string> = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
+  const dm = rows.slice(0, 10).map((r) => /^(\d{1,2})-([A-Za-z]{3})-(\d{2})$/.exec((r[0] ?? '').trim())).find(Boolean);
+  const listDate = dm ? `20${dm[3]}-${MONTHS[dm[2].toLowerCase()]}-${dm[1].padStart(2, '0')}` : today();
   const h = rows.findIndex((r) => r.some((c) => /^chemical$/i.test(c.trim())) && r.some((c) => /toxicity/i.test(c)));
   const col = (re: RegExp) => rows[h].findIndex((c) => re.test(c));
   const [cName, cTox, cCas, cDel] = [col(/^chemical$/i), col(/toxicity/i), col(/cas/i), col(/delist/i)];
@@ -246,50 +250,84 @@ export function importProp65(seed: Seed) {
     const name = r[cName] ?? '';
     const tox = (r[cTox] ?? '').toLowerCase();
     const route: Route = /airborne|inhal|respirable/i.test(name) ? 'inhalation' : 'any';
-    if (tox.includes('cancer')) seed.addRef({ cas: casList(r[cCas]), names: [name], flag: { authority: 'Prop 65', classification: 'cancer', route, detail: name, as_of: today(), source_url: P65_PAGE } });
-    if (/development|reproduct|female|male/.test(tox)) seed.addRef({ cas: casList(r[cCas]), names: [name], flag: { authority: 'Prop 65', classification: 'reproductive', route, detail: name, as_of: today(), source_url: P65_PAGE } });
+    if (tox.includes('cancer')) seed.addRef({ cas: casList(r[cCas]), names: [name], flag: { authority: 'Prop 65', classification: 'cancer', route, detail: name, as_of: listDate, source_url: P65_PAGE } });
+    if (/development|reproduct|female|male/.test(tox)) seed.addRef({ cas: casList(r[cCas]), names: [name], flag: { authority: 'Prop 65', classification: 'reproductive', route, detail: name, as_of: listDate, source_url: P65_PAGE } });
     const id = seed.resolve({ cas: casList(r[cCas]), names: [name] });
     if (!id) continue;
-    if (tox.includes('cancer')) { seed.addFlag({ ingredient_id: id, authority: 'Prop 65', classification: 'cancer', route, detail: name, as_of: today(), source_url: P65_PAGE }); n++; }
-    if (/development|reproduct|female|male/.test(tox)) { seed.addFlag({ ingredient_id: id, authority: 'Prop 65', classification: 'reproductive', route, detail: name, as_of: today(), source_url: P65_PAGE }); n++; }
+    if (tox.includes('cancer')) { seed.addFlag({ ingredient_id: id, authority: 'Prop 65', classification: 'cancer', route, detail: name, as_of: listDate, source_url: P65_PAGE }); n++; }
+    if (/development|reproduct|female|male/.test(tox)) { seed.addFlag({ ingredient_id: id, authority: 'Prop 65', classification: 'reproductive', route, detail: name, as_of: listDate, source_url: P65_PAGE }); n++; }
   }
-  console.log(`Prop 65: ${n} flags`);
+  console.log(`Prop 65: ${n} flags (list dated ${listDate})`);
   return true;
 }
 
 // ---------------------------------------------------------------- Health Canada Cosmetic Ingredient Hotlist (manual download)
 const HOTLIST_PAGE = 'https://www.canada.ca/en/health-canada/services/consumer-product-safety/cosmetics/cosmetic-ingredient-hotlist-prohibited-restricted-ingredients/hotlist.html';
 
+/** Names that are only a chemical class ("salts", "sulfates", "esters"): matching on them would ban whole groups. */
+const GENERIC_NAME = /^(its |their |and |the )*(salts?|sulfates?|sulphates?|chlorides?|esters?|ethers?|acetates?|nitrates?|phosphates?|hydrochlorides?|hydrobromides?|compounds?|derivatives?|isomers?|mixtures?|preparations?|acids?|bases?|oxides?|hydroxides?|carbonates?)( and (its |their )?(salts?|esters?|ethers?))?$/i;
+
 export function importHotlist(seed: Seed) {
   const file = join(MANUAL, 'hotlist.html');
   if (!existsSync(file)) { console.warn(`Health Canada hotlist: SKIPPED. Save ${HOTLIST_PAGE} as tools/manual/hotlist.html`); return false; }
   const html = readFileSync(file, 'utf8');
-  let banned = 0, restricted = 0;
-  // Each table sits under a heading saying whether it lists prohibited or restricted ingredients.
-  const parts = html.split(/(?=<h[23][^>]*>)/i);
-  for (const part of parts) {
-    const heading = decode(/<h[23][^>]*>([\s\S]*?)<\/h[23]>/i.exec(part)?.[1] ?? '');
-    const status = /prohibit/i.test(heading) ? 'banned' : /restrict/i.test(heading) ? 'restricted' : null;
-    if (!status) continue;
-    for (const row of part.match(/<tr[\s\S]*?<\/tr>/g) ?? []) {
-      const cells = (row.match(/<t[dh][\s\S]*?<\/t[dh]>/g) ?? []).map(decode);
-      if (cells.length < 2 || /^ingredient|^substance/i.test(cells[0])) continue;
-      const condition = cells.slice(2).join(' ').slice(0, 200);
-      const leaveOnOnly = status === 'restricted' && /leave-on/i.test(condition) && !/rinse-off/i.test(condition);
-      for (const use of ['leave-on', 'rinse-off'] as MarketUse[]) {
-        if (leaveOnOnly && use === 'rinse-off') continue;
-        seed.addRef({ cas: casList(cells.join(' ')), names: [cells[0]], market: { market: 'CA', use, status, reason: status === 'banned' ? 'On the Cosmetic Ingredient Hotlist (prohibited)' : `Restricted: ${condition}`, source_url: HOTLIST_PAGE, as_of: today() } });
-      }
-      const id = seed.resolve({ cas: casList(cells.join(' ')), names: [cells[0]] });
-      if (!id) continue;
-      for (const use of ['leave-on', 'rinse-off'] as MarketUse[]) {
-        if (leaveOnOnly && use === 'rinse-off') continue;
-        seed.addMarket({ ingredient_id: id, market: 'CA', use, status, reason: status === 'banned' ? 'On the Cosmetic Ingredient Hotlist (prohibited)' : `Restricted: ${condition}`, source_url: HOTLIST_PAGE, as_of: today() });
-      }
-      if (status === 'banned') banned++; else restricted++;
+  const asOf = /dcterms.modified"[^>]*content="(\d{4}-\d{2}-\d{2})/.exec(html)?.[1] ?? /(20\d\d-\d\d-\d\d)/.exec(html)?.[1] ?? today();
+  const tables = html.match(/<table[\s\S]*?<\/table>/g) ?? [];
+  const rowsOf = (t: string) => (t.match(/<tr[\s\S]*?<\/tr>/g) ?? []).map((r) => (r.match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/g) ?? []).map(decode));
+  const keysOf = (name: string, casCell: string, synonyms: string) => ({
+    cas: casList(casCell),
+    names: [name.replace(/\s*\([^)]*\)\s*$/, ''), name.replace(/,? and its salts.*$/i, ''), ...synonyms.split(/;|,(?![^(]*\))/).map((x) => x.trim())]
+      .filter((x) => x.length > 2 && !/^see\b/i.test(x) && !GENERIC_NAME.test(x)),
+  });
+  let banned = 0, restricted = 0, leaveOnBans = 0;
+
+  // Table 1: prohibited in all cosmetics. Columns: ingredient, CAS, synonyms.
+  for (const cells of rowsOf(tables[0] ?? '')) {
+    if (cells.length < 2 || /^ingredient$/i.test(cells[0]) || !cells[0]) continue;
+    const keys = keysOf(cells[0], cells[1] ?? '', cells[2] ?? '');
+    for (const use of ['leave-on', 'rinse-off'] as MarketUse[]) {
+      const market = { market: 'CA' as const, use, status: 'banned' as const, reason: `Prohibited in cosmetics (Health Canada Cosmetic Ingredient Hotlist): ${cells[0]}`, source_url: HOTLIST_PAGE, as_of: asOf };
+      seed.addRef({ ...keys, market });
+      const id = seed.resolve(keys);
+      if (id) seed.addMarket({ ingredient_id: id, ...market });
     }
+    banned++;
   }
-  console.log(`Health Canada hotlist: ${banned} prohibited, ${restricted} restricted`);
+
+  // Table 2: restricted. A substance's row has name, CAS, synonyms, conditions, max concentration, warnings;
+  // its further conditions ("b) ...") follow in short continuation rows.
+  type Entry = { name: string; cas: string; syn: string; conditions: string[] };
+  const entries: Entry[] = [];
+  for (const cells of rowsOf(tables[1] ?? '')) {
+    if (/^(chemical|ingredient information)$/i.test(cells[0] ?? '')) continue;
+    const isMain = cells.length >= 4 && cells[0] && !/^[a-z]\)\s/.test(cells[0]);
+    if (isMain) entries.push({ name: cells[0], cas: cells[1] ?? '', syn: cells[2] ?? '', conditions: [cells.slice(3).join(' ')] });
+    else if (entries.length) entries[entries.length - 1].conditions.push(cells.join(' '));
+  }
+  for (const e of entries) {
+    const text = e.conditions.join(' ').replace(/\s+/g, ' ').trim();
+    if (/^see\b/i.test(text)) continue; // cross-reference to another entry
+    const keys = keysOf(e.name, e.cas, e.syn);
+    const id = seed.resolve(keys);
+    const summary = text.slice(0, 220);
+    const flag = { authority: 'Health Canada hotlist', classification: 'restricted', route: 'dermal' as const, detail: `${e.name}: ${summary}`, as_of: asOf, source_url: HOTLIST_PAGE };
+    seed.addRef({ ...keys, flag });
+    if (id) seed.addFlag({ ingredient_id: id, ...flag });
+    const noLeaveOn = /not permitted in leave-on/i.test(text);
+    if (noLeaveOn) {
+      const market = { market: 'CA' as const, use: 'leave-on' as MarketUse, status: 'banned' as const, reason: `Not permitted in leave-on cosmetics (Health Canada hotlist): ${e.name}`, source_url: HOTLIST_PAGE, as_of: asOf };
+      seed.addRef({ ...keys, market });
+      if (id) seed.addMarket({ ingredient_id: id, ...market });
+      leaveOnBans++;
+    }
+    for (const use of (noLeaveOn ? ['rinse-off'] : ['leave-on', 'rinse-off']) as MarketUse[]) {
+      const market = { market: 'CA' as const, use, status: 'restricted' as const, reason: `Restricted (Health Canada hotlist): ${summary}`, source_url: HOTLIST_PAGE, as_of: asOf };
+      seed.addRef({ ...keys, market });
+      if (id) seed.addMarket({ ingredient_id: id, ...market });
+    }
+    restricted++;
+  }
+  console.log(`Health Canada hotlist: ${banned} prohibited, ${restricted} restricted (${leaveOnBans} not allowed in leave-on), as of ${asOf}`);
   return true;
 }
 
