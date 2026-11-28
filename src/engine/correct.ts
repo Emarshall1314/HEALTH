@@ -16,8 +16,24 @@ export const FORM_WORDS = [
 ];
 const FORM_RE = new RegExp(`\\b(${[...FORM_WORDS].sort((a, b) => b.length - a.length).map((w) => w.replace(/[-]/g, '[- ]?')).join('|')})\\b`, 'g');
 
+/** Names of finished products (as opposed to raw ingredients). "Instant oats" are oats; "instant oatmeal" is a product. */
+export const FINISHED_PRODUCT = /\b(oatmeal|porridge|noodles?|ramen|coffee|tea|soups?|broth|stock|bouillon|pudding|custard|cereals?|granola|muesli|mix(es)?|sauces?|dressings?|gravy|drinks?|beverages?|juices?|desserts?|bars?|cookies?|biscuits?|crackers?|breads?|cakes?|pastr(y|ies)|dough|batter|candy|candies|jams?|jell(y|ies)|spreads?|seasonings?|smoothies?|shakes?|meals?|dinners?|entrees?|pizzas?|pies?|muffins?|pancakes?|waffles?|chips|crisps)$/;
+
+/** Words that don't change what a finished product is (they may still be dropped for one). */
+const BENIGN_WORDS = ['plain', 'original', 'regular', 'classic', 'simple', 'traditional', 'old fashion', 'old fashioned', 'old-fashioned', 'organic', 'certified organic',
+  'natural', 'pure', 'premium', 'fair trade', 'fairtrade', 'non-gmo', 'non gmo', 'unsweetened', 'unsalted', 'whole grain', 'wholegrain', 'whole',
+  'fresh', 'freshly squeezed', 'squeezed', 'cold pressed', 'cold-pressed'];
+const BENIGN_RE = new RegExp(`\\b(${[...BENIGN_WORDS].sort((a, b) => b.length - a.length).map((w) => w.replace(/[-]/g, '[- ]?')).join('|')})\\b`, 'g');
+
+export const isFinishedProduct = (name: string) => FINISHED_PRODUCT.test(name.trim());
+
+/**
+ * Drop form words. For a finished product only harmless words go ("plain oatmeal" -> "oatmeal");
+ * words that change the product stay ("instant oatmeal" is not plain oatmeal).
+ */
 export function stripFormWords(name: string): string {
-  return name.replace(FORM_RE, ' ').replace(/\s+/g, ' ').trim();
+  const re = isFinishedProduct(name) ? BENIGN_RE : FORM_RE;
+  return name.replace(re, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /** Typical OCR confusions inside a word made of letters. Digits in names like "PEG-40" are left alone. */

@@ -1,5 +1,8 @@
 // Resolve parsed items to ingredients: exact synonym -> E/CI number -> CAS -> fuzzy.
-import { headNouns, ocrFixes, stripFormWords, WordIndex, type SpellOptions } from './correct';
+import { FORM_WORDS, headNouns, isFinishedProduct, ocrFixes, stripFormWords, WordIndex, type SpellOptions } from './correct';
+
+/** Every form word, for building the suggestion when a finished product kept its product-changing words. */
+const FORM_ONLY_RE = new RegExp(`\\b(${[...FORM_WORDS].sort((a, b) => b.length - a.length).map((w) => w.replace(/[-]/g, '[- ]?')).join('|')})\\b`, 'g');
 import { extractCas, extractCI, extractENumber, normalizeName } from './normalize';
 import { defaultRubric, type Rubric } from './rubric';
 import type { Ingredient, IngredientStore, MatchResult, ParsedItem } from './types';
@@ -127,12 +130,16 @@ export function matchOne(item: ParsedItem, store: IngredientStore, rubric: Rubri
     if (ing && best.sim >= rubric.matching.fuzzy_threshold && sameNumbers(key, best.text)) {
       return { ...base, ingredient: ing, method: 'fuzzy', similarity: best.sim, matchedAs: best.text };
     }
-    if (ing && best.sim >= rubric.matching.fuzzy_candidate_floor) {
+    // Never suggest an ingredient in place of a finished product ("oatmeal cookies" is not "oatmeal").
+    const lastWord = key.split(' ').pop() ?? '';
+    const swapsProduct = isFinishedProduct(lastWord) && !best.text.split(' ').includes(lastWord);
+    if (ing && best.sim >= rubric.matching.fuzzy_candidate_floor && !swapsProduct) {
       return { ...base, uncertain: { candidate: ing, similarity: best.sim } };
     }
   }
   // Last resort, as a suggestion only: the name without its leading words ("malted barley flour" -> "barley flour").
-  for (const h of headNouns(stripFormWords(key))) {
+  // (For "instant oatmeal" this offers "oatmeal" to confirm rather than matching it silently.)
+  for (const h of [stripFormWords(key.replace(FORM_ONLY_RE, ' ')).trim(), ...headNouns(stripFormWords(key))].filter((h) => h && h !== key)) {
     const hit = store.findExact(h) ?? store.findExact(variants(h)[0] ?? '');
     if (hit) return { ...base, uncertain: { candidate: hit, similarity: trigramSimilarity(key, h) } };
   }

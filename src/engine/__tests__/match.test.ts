@@ -48,6 +48,20 @@ describe('match', () => {
     expect(r.map((m) => [m.ingredient?.id, m.method])).toEqual([['oats', 'variant'], ['oats', 'variant'], ['oats', 'variant'], ['oats', 'variant']]);
   });
 
+  it('a finished product is not turned into its raw ingredient', () => {
+    const store2 = new MemoryStore({ ...testStoreData, ingredients: [...testStoreData.ingredients,
+      { id: 'oats', canonical_name: 'Oats', category: 'whole food', domains: 'food', evidence_level: 'robust', history_of_use: 'traditional', status: 'curated', origin: 'seed' },
+      { id: 'oatmeal', canonical_name: 'Oatmeal', category: 'cereal', domains: 'food', evidence_level: 'moderate', history_of_use: 'traditional', status: 'curated', origin: 'seed' }] });
+    const r = match(parse('Oatmeal, plain oatmeal, instant oatmeal, instant oats, oatmeal cookies').items, store2);
+    expect(r.map((m) => [m.item.name, m.ingredient?.id ?? `maybe ${m.uncertain?.candidate.id}`])).toEqual([
+      ['oatmeal', 'oatmeal'],          // its own entry, not oats
+      ['plain oatmeal', 'oatmeal'],    // "plain" changes nothing
+      ['instant oatmeal', 'maybe oatmeal'], // a different product: asked, not assumed
+      ['instant oats', 'oats'],        // a raw ingredient: still oats
+      ['oatmeal cookies', 'maybe undefined'], // never "oatmeal"
+    ]);
+  });
+
   it('does not "correct" a real but unknown chemical into a different one', () => {
     const store2 = new MemoryStore({ ...testStoreData, ingredients: [...testStoreData.ingredients,
       { id: 'sorbitol', canonical_name: 'Sorbitol', category: 'humectant', domains: 'both', evidence_level: 'robust', history_of_use: 'long_commercial', status: 'curated', origin: 'seed' }] });

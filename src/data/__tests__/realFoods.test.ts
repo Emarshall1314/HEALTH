@@ -21,9 +21,17 @@ describe('real foods, real database', () => {
     expect(s.items.filter((i) => !i.isParent).length).toBeGreaterThan(25); // the "2% or less" part is included
   });
 
-  it.each(['Oats', 'Rolled oats', 'Plain oatmeal', 'Oatmeal', '100% whole grain rolled oats', 'Steel-cut oats'])('%s is Great', (t) => {
+  it.each(['Oats', 'Rolled oats', 'Instant oats', '100% whole grain rolled oats', 'Steel-cut oats'])('%s is Great', (t) => {
     const s = score(t);
     expect(s.band).toBe('great');
+  });
+
+  it('oatmeal is matched as oatmeal (its own entry), never silently as oats', () => {
+    const plain = score('Plain oatmeal').items[0];
+    expect(plain.score?.ingredientId).toBe('oatmeal');
+    const instant = score('Instant oatmeal').items[0];
+    expect(instant.score).toBeUndefined();
+    expect(instant.match.uncertain?.candidate.id).toBe('oatmeal');
   });
 
   it("kitchen ingredients beat ones you've never heard of, even harmless ones", () => {
