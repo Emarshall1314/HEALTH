@@ -1,7 +1,7 @@
 // Product score: position-weighted average with a worst-ingredient ceiling.
 import { bandFor, defaultRubric, severityRank, type Rubric } from './rubric';
 import { personalAlert } from './personal';
-import { traitsFromName, traitsOf } from './traits';
+import { kitchenClass, kitchenClassFromName, traitsFromName, traitsOf } from './traits';
 import { bannedElsewhereNotes, scoreIngredient } from './scoreIngredient';
 import type {
   BannedElsewhereNote, Concern, IngredientScore, IngredientStore, MatchResult, ProductItemResult,
@@ -102,6 +102,13 @@ export function scoreProduct(
   const confidence = wSum > 0 ? (cSum / wSum) * matchedShare : 0;
 
   let score = weightedAverage;
+  // Foods: ingredients you'd cook with versus ones you've never heard of.
+  let kitchen: ProductScore['kitchen'];
+  if (ctx.useType === 'ingested') {
+    kitchen = kitchenSummary(leaves);
+    const k = rubric.food_quality.kitchen;
+    if (score !== null && kitchen.unfamiliar.length) score = Math.max(0, score - Math.min(k.max_points, k.points_per_unfamiliar * kitchen.unfamiliar.length));
+  }
   // Ceilings: from the most serious ingredient flag, and (foods) from what the product is made of.
   const caps: NonNullable<ProductScore['cap']>[] = [];
   if (worst) {
@@ -114,6 +121,8 @@ export function scoreProduct(
     }
   }
   if (ctx.useType === 'ingested') caps.push(...foodCaps(leaves, rubric));
+  // Everything that limits this product, most serious first (shown even when the score is already lower).
+  const issues = [...caps].sort((a, b) => a.value - b.value).map((c) => `${c.ingredient === PRODUCT ? '' : `${c.ingredient}: `}${c.reasons.join(', ')}`);
   let cap: ProductScore['cap'];
   if (score !== null) {
     const binding = caps.filter((c) => score! > c.value).sort((a, b) => a.value - b.value);
@@ -147,6 +156,7 @@ export function scoreProduct(
   let headline: string;
   if (rounded === null) headline = 'No ingredients recognised';
   else if (cap) headline = `${cap.ingredient === PRODUCT ? 'Capped' : `Capped by ${cap.ingredient}`}: ${cap.reasons.join(', ')}.${cap.also?.length ? ` Also: ${cap.also.join('; ')}.` : ''}`;
+  else if (issues.length) headline = `Why it's low: ${issues.join('; ')}.`;
   else if (topConcerns.length) headline = `Main concern: ${topConcerns[0].ingredient} (${topConcerns[0].concern.label}).`;
   else headline = 'No flagged ingredients.';
   if (incomplete && rounded !== null) headline = `Incomplete: ${Math.round(matchedShare * 100)}% of ingredients recognised. ${headline}`;
@@ -167,10 +177,24 @@ export function scoreProduct(
     bannedElsewhere: notes,
     alerts,
     rubricVersion: rubric.version,
+    ...(kitchen && { kitchen }),
+    issues,
   };
 }
 
 const PRODUCT = 'This product';
+
+/** Which ingredients you'd find in a kitchen. Unknown names count as unfamiliar only when they plainly look industrial. */
+function kitchenSummary(leaves: ProductItemResult[]): NonNullable<ProductScore['kitchen']> {
+  const out: NonNullable<ProductScore['kitchen']> = { kitchen: [], unfamiliar: [], nutrients: [], unknown: [] };
+  for (const l of leaves) {
+    const name = l.score?.name ?? l.match.item.name;
+    const c = l.match.ingredient ? kitchenClass(l.match.ingredient) : kitchenClassFromName(l.match.item.name);
+    (c === 'kitchen' ? out.kitchen : c === 'unfamiliar' ? out.unfamiliar : c === 'nutrient' ? out.nutrients : out.unknown).push(name);
+  }
+  for (const k of Object.keys(out) as (keyof typeof out)[]) out[k] = dedupe(out[k]);
+  return out;
+}
 
 /** Product-level ceilings for foods. Unrecognised ingredients count too when their name gives them away. */
 function foodCaps(leaves: ProductItemResult[], rubric: Rubric): NonNullable<ProductScore['cap']>[] {
@@ -182,9 +206,10 @@ function foodCaps(leaves: ProductItemResult[], rubric: Rubric): NonNullable<Prod
   if (byWeight[0] && traitsOfLeaf(byWeight[0]).has('added-sugar')) out.push({ value: r.sugar_first.cap, ingredient: named(byWeight[0]), severity: 'high', reasons: [r.sugar_first.label] });
   const sugars = dedupe(leaves.filter((l) => traitsOfLeaf(l).has('added-sugar')).map(named));
   if (sugars.length >= r.many_sugars.min_count) out.push({ value: r.many_sugars.cap, ingredient: PRODUCT, severity: 'high', reasons: [r.many_sugars.label.replace('{n}', String(sugars.length))] });
-  const markers = dedupe(leaves.filter((l) => { const t = traitsOfLeaf(l); return t.has('upf-marker') || t.has('refined-starch') || t.has('artificial-colour'); }).map(named));
-  const upf = r.ultra_processed.find((u) => markers.length >= u.min_count);
-  if (upf) out.push({ value: upf.cap, ingredient: PRODUCT, severity: 'moderate', reasons: [r.ultra_processed_label.replace('{n}', String(markers.length))] });
+  const k = rubric.food_quality.kitchen;
+  const unfamiliar = kitchenSummary(leaves).unfamiliar;
+  const kc = k.caps.find((c) => unfamiliar.length >= c.min_count);
+  if (kc) out.push({ value: kc.cap, ingredient: PRODUCT, severity: 'moderate', reasons: [k.cap_label.replace('{n}', String(unfamiliar.length))] });
   const trans = leaves.find((l) => traitsOfLeaf(l).has('trans-fat'));
   if (trans) out.push({ value: r.trans_fat.cap, ingredient: named(trans), severity: 'critical', reasons: [r.trans_fat.label] });
   return out;

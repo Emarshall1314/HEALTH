@@ -27,7 +27,7 @@ describe('scoreIngredient', () => {
 
   it('titanium dioxide in food: EU ban is a heavy downgrade (-40, high) for a Canadian user', () => {
     const s = scoreIngredient(ing('titanium_dioxide'), store, ctx('ingested'));
-    expect(s.score).toBe(45);
+    expect(s.score).toBe(85 - 40 - 25); // EU ban, and an additive you wouldn't cook with
     expect(s.severity).toBe('high');
   });
 
@@ -48,7 +48,7 @@ describe('scoreIngredient', () => {
   it('potassium bromate: IARC 2B plus banned elsewhere (penalties from different endpoints add)', () => {
     const s = scoreIngredient(ing('potassium_bromate'), store, ctx('ingested'));
     expect(s.severity).toBe('high');
-    expect(s.score).toBe(85 - 35 - 40);
+    expect(s.score).toBe(0); // 85 - 35 (cancer) - 40 (banned elsewhere) - 25 (industrial additive)
   });
 
   it('MIT leave-on: strong sensitizer is high; EU leave-on ban adds -40', () => {
@@ -100,7 +100,8 @@ describe('scoreIngredient', () => {
       const s = scoreIngredient(ing(id), store, ctx('ingested'));
       for (const step of s.steps) {
         expect(step.reason).toBeTruthy();
-        if (step.kind === 'penalty' || step.kind === 'cap') {
+        // Hazard flags and bans cite a source; the rubric's own food-quality rules are documented in rubric.json.
+        if ((step.kind === 'penalty' || step.kind === 'cap') && !step.ruleId?.startsWith('quality:')) {
           expect(step.source_url).toMatch(/^https:\/\//);
           expect(step.as_of).toMatch(/^\d{4}-\d{2}-\d{2}$/);
         }
@@ -150,8 +151,8 @@ describe('scoreProduct', () => {
 
   it('banned elsewhere caps the product at 49 (titanium dioxide in food)', () => {
     const r = product('Sugar, titanium dioxide', ctx('ingested'));
-    expect(r.score).toBe(49);
-    expect(r.headline).toBe('Capped by Titanium dioxide: banned in EU. Also: Sugar: sugar is the main ingredient.');
+    expect(r.score).toBe(40); // already below both ceilings once the ingredient scores are in
+    expect(r.headline).toBe("Why it's low: Titanium dioxide: banned in EU; Sugar: sugar is the main ingredient.");
   });
 
   it('a ban elsewhere does not step down for rinse-off', () => {
@@ -180,7 +181,8 @@ describe('scoreProduct', () => {
   it('a ban where you live is a critical flag, not a note', () => {
     const r = product('Sugar, Red 3', ctx('ingested', 'US'));
     expect(r.bannedElsewhere.find((n) => n.market === 'US')).toBeUndefined();
-    expect(r.score).toBe(39);
+    expect(r.score).toBeLessThanOrEqual(39);
+    expect(r.headline).toMatch(/banned in US/);
   });
 
   it('titanium dioxide note reads "allowed where you are" for a US user', () => {

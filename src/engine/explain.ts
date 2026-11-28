@@ -27,6 +27,17 @@ export function explainProduct(s: ProductScore, rubric: Rubric = defaultRubric):
     lines.push({ label: 'Score', value: 'None', detail: 'No ingredient was recognised, so there is nothing to score.' });
     return lines;
   }
+  if (s.kitchen) {
+    const k = rubric.food_quality.kitchen;
+    const known = s.kitchen.kitchen.length + s.kitchen.unfamiliar.length;
+    lines.push({
+      label: 'Kitchen ingredients',
+      value: `${s.kitchen.kitchen.length} of ${known}`,
+      detail: s.kitchen.unfamiliar.length
+        ? `Not something you'd cook with: ${s.kitchen.unfamiliar.join(', ')}. Each costs ${k.points_per_unfamiliar} points (up to ${k.max_points}), and the score is capped as their number grows.${s.kitchen.nutrients.length ? ` Added vitamins and minerals (${s.kitchen.nutrients.join(', ')}) are not counted either way.` : ''}`
+        : 'Everything here is something you could cook with.',
+    });
+  }
   lines.push({
     label: 'Weighted average',
     value: String(Math.round(s.weightedAverage)),
@@ -36,8 +47,10 @@ export function explainProduct(s: ProductScore, rubric: Rubric = defaultRubric):
     lines.push({
       label: 'Ceiling',
       value: `capped at ${s.cap.value}`,
-      detail: `${s.cap.ingredient}: ${s.cap.reasons.join(', ')}. The most serious flag in a product sets a ceiling (${s.cap.severity} → ${s.cap.value}) so one bad ingredient can't be averaged away.`,
+      detail: `${s.cap.ingredient}: ${s.cap.reasons.join(', ')}.${s.cap.also?.length ? ` Also: ${s.cap.also.join('; ')}.` : ''} The most serious problem sets a ceiling, so one bad ingredient can't be averaged away.`,
     });
+  } else if (s.issues.length) {
+    lines.push({ label: 'Problems', value: `${s.issues.length}`, detail: `${s.issues.join('; ')}. The score is already below the ceilings these would set.` });
   } else {
     lines.push({ label: 'Ceiling', value: 'none', detail: 'No ingredient has a flag serious enough to cap the score.' });
   }

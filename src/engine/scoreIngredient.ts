@@ -1,6 +1,6 @@
 // Deterministic ingredient scoring. Reads only flags, market_status and history_of_use.
 import { defaultRubric, maxSeverity, stepDown, type FlagRule, type Rubric } from './rubric';
-import { traitsOf } from './traits';
+import { kitchenClass, traitsOf } from './traits';
 import type {
   BannedElsewhereNote, Concern, Flag, Ingredient, IngredientScore, IngredientStore, Market,
   MarketStatus, MarketUse, Route, ScoreStep, ScoringContext, Severity, UseType,
@@ -130,6 +130,11 @@ export function scoreIngredient(
         severity: rule.severity ?? 'none', blocksBonus: true,
       });
       concerns.push({ ruleId, label: rule.label, meaning: rule.meaning, severity: rule.severity ?? 'none', endpoint: rule.endpoint, ...(rule.source_url && { source_url: rule.source_url, as_of: rule.as_of }) });
+    }
+    const k = rubric.food_quality.kitchen;
+    if (kitchenClass(ingredient) === 'unfamiliar') {
+      pens.push({ kind: 'penalty', value: -k.unfamiliar_penalty, endpoint: k.endpoint, reason: k.label, ruleId: 'quality:unfamiliar', severity: 'none', blocksBonus: true });
+      concerns.push({ ruleId: 'quality:unfamiliar', label: k.label, severity: 'none', endpoint: k.endpoint });
     }
   }
 

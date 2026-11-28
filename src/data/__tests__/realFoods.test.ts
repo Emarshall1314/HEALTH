@@ -17,13 +17,35 @@ describe('real foods, real database', () => {
     expect(s.headline).toMatch(/trans fat/);
     expect(s.headline).toMatch(/sugar is the main ingredient/);
     expect(s.headline).toMatch(/different added sugars/);
-    expect(s.headline).toMatch(/ultra-processing markers/);
+    expect(s.headline).toMatch(/ingredients you wouldn't find in a kitchen/);
     expect(s.items.filter((i) => !i.isParent).length).toBeGreaterThan(25); // the "2% or less" part is included
   });
 
   it.each(['Oats', 'Rolled oats', 'Plain oatmeal', 'Oatmeal', '100% whole grain rolled oats', 'Steel-cut oats'])('%s is Great', (t) => {
     const s = score(t);
     expect(s.band).toBe('great');
+  });
+
+  it("kitchen ingredients beat ones you've never heard of, even harmless ones", () => {
+    const home = score('Tomatoes, olive oil, onions, garlic, salt, basil, black pepper');
+    const factory = score('Tomato paste, water, modified corn starch, soybean oil, salt, dehydrated onion, maltodextrin, xanthan gum, citric acid, potassium sorbate, natural flavours, garlic powder');
+    expect(home.band).toBe('great');
+    expect(home.kitchen?.unfamiliar).toEqual([]);
+    expect(factory.score!).toBeLessThanOrEqual(59);
+    expect(home.score! - factory.score!).toBeGreaterThanOrEqual(35);
+    expect(factory.kitchen?.unfamiliar.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('a couple of unfamiliar ingredients means Good at best, not Great', () => {
+    const s = score('Chickpeas, tahini, olive oil, lemon juice, garlic, salt, citric acid, potassium sorbate');
+    expect(s.score!).toBeLessThanOrEqual(79);
+    expect(s.score!).toBeGreaterThanOrEqual(60);
+  });
+
+  it('enriched flour vitamins are neutral, not "unfamiliar"', () => {
+    const s = score('Enriched wheat flour (wheat flour, niacin, reduced iron, thiamine mononitrate, riboflavin, folic acid), water, yeast, salt');
+    expect(s.kitchen?.unfamiliar).toEqual([]);
+    expect(s.kitchen?.nutrients.length).toBe(5);
   });
 
   it('sugar-sweetened cereal sits between them', () => {

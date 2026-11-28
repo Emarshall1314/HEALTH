@@ -46,4 +46,7 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   sweeteners, industrial additives, dyes and trans fat cost points, and product rules cap sugar-first, many-sugar,
   ultra-processed and trans-fat foods. This changes SPEC.md's "nutrition markers: none here" at the owner's request;
   the Nutri-Score nutrition score is still separate and never merged.
+- Owner's rule of thumb: food made of things you'd cook with must score well above food made of ingredients people
+  have never heard of, even harmless ones. kitchenClass() in src/engine/traits.ts (kitchen / unfamiliar / added nutrient);
+  rubric.json food_quality.kitchen sets the per-ingredient penalty, per-product points and ceilings.
 - UI building blocks live in src/ui/kit.tsx and src/ui/theme.ts; use them rather than one-off styles.

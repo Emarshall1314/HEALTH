@@ -34,11 +34,13 @@ export interface Rubric {
   };
   food_quality: {
     trait_penalties: Record<string, { penalty: number; endpoint: string; label: string; severity?: Severity; meaning?: string; source_url?: string; as_of?: string }>;
+    kitchen: {
+      unfamiliar_penalty: number; endpoint: string; label: string; points_per_unfamiliar: number; max_points: number;
+      caps: { min_count: number; cap: number }[]; cap_label: string;
+    };
     product_rules: {
       sugar_first: { cap: number; label: string };
       many_sugars: { min_count: number; cap: number; label: string };
-      ultra_processed: { min_count: number; cap: number }[];
-      ultra_processed_label: string;
       trans_fat: { cap: number; label: string };
     };
   };

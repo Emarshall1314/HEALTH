@@ -70,3 +70,36 @@ export function traitsOf(ing: Pick<Ingredient, 'canonical_name' | 'inci_name' | 
   if (ing.e_number) t.add('additive');
   return t;
 }
+
+// ---- "Would you find it in a kitchen?" ----
+
+/** Pantry staples people cook with, even when they aren't "traditional whole foods". */
+const PANTRY = /^(water|salt|sea salt|kosher salt|iodi[sz]ed salt|sugar|cane sugar|brown sugar|icing sugar|powdered sugar|raw sugar|honey|maple syrup|molasses|treacle|golden syrup|(apple cider |white |wine |balsamic |rice |malt |distilled )?vinegar|baking soda|bicarbonate of soda|sodium bicarbonate|sodium hydrogen carbonate|sodium carbonates?|baking powder|yeast|dry yeast|cream of tartar|cocoa( powder)?|chocolate|dark chocolate|vanilla( extract| bean| pod)?|spices?|herbs?|garlic( powder)?|onion( powder)?|mustard( seeds?)?|black pepper|pepper|cinnamon|nutmeg|paprika|ginger|turmeric|cumin|oregano|basil|parsley|thyme|rosemary|lemon juice|lime juice|(extra virgin )?olive oil|vegetable oil|canola oil|rapeseed oil|sunflower oil|coconut oil|butter|lard|ghee|milk|whole milk|skim milk|cream|buttermilk|eggs?|whole eggs?|egg yolks?|egg whites?|(all[- ]purpose |plain |self[- ]raising |whole ?wheat |wholemeal |bread |wheat |rye |spelt |rice |corn |oat |almond )?flour|corn ?starch|cornflour|potato starch|tapioca( starch)?|arrowroot|rice|pasta|oats?|rolled oats|cheese|yogh?urt|tomato (paste|puree|purée)|soy sauce|tamari|stock|broth|gelatine?|agar|pectin|lemon zest|orange zest|raisins|nuts?|peanuts?|almonds?|seeds?)$/;
+
+/** Vitamins and minerals added for fortification: neither kitchen nor industrial. */
+const NUTRIENT = /\b(vitamins?( [a-k][0-9]*)?|niacin(amide)?|nicotinic acid|thiamin(e)?( mononitrate| hydrochloride)?|riboflavin|folic acid|folate|pyridoxine|cyanocobalamin|cholecalciferol|ergocalciferol|retinyl|tocopher(ol|yl)|ascorbic acid|reduced iron|ferrous (sulfate|sulphate|fumarate|gluconate)|iron|zinc (oxide|sulfate|sulphate)|calcium (carbonate|citrate|phosphate)|tricalcium phosphate|magnesium oxide|potassium iodide|sodium selenite|biotin|pantothen(ate|ic acid)|minerals)\b/;
+
+/** Names that look like they came from a lab: chemical endings, numbers, salts. Used for unknown names. */
+const CHEMICAL = /\b\w*(phosphates?|sulfates?|sulphates?|sulfites?|sulphites?|nitrates?|nitrites?|benzoates?|sorbates?|propionates?|citrates?|lactates?|glutamates?|inosinates?|guanylates?|stearates?|oleates?|palmitates?|silicates?|carbonates?|hydroxides?|dioxides?|oxides?|chlorides?|acetates?|tartrates?|gluconates?|alginates?|carrageenans?|lactylates?|glycerides?|dextrins?|caseinates?|polysorbates?|sucralose|aspartame|acesulfame)\b|\b(mono|di|tri|tetra|poly)[- ]?(and[- ])?\w+(ate|ide|ine|ol|yl)s?\b|\b(sodium|potassium|calcium|magnesium|ammonium|ferric|ferrous)\b|\b\w+ic acid\b|\be ?\d{3,4}[a-f]?\b|\b(hydroly[sz]ed|isolates?|modified|maltodextrin|gums?|glycol|esters?|sorbitan|lecithin|emulsifiers?|stabili[sz]ers?|thickeners?|preservatives?|antioxidants?|acidity regulators?|flavou?r enhancers?|colou?rs?|flavou?rings?)\b/;
+
+export type KitchenClass = 'kitchen' | 'unfamiliar' | 'nutrient';
+
+export function kitchenClass(ing: Pick<Ingredient, 'canonical_name' | 'inci_name' | 'e_number' | 'traits' | 'history_of_use' | 'undisclosed_mixture'>): KitchenClass {
+  const name = ing.canonical_name.toLowerCase().trim();
+  if (NUTRIENT.test(name)) return 'nutrient';
+  if (PANTRY.test(name)) return 'kitchen';
+  if (ing.undisclosed_mixture) return 'unfamiliar'; // "natural flavours": you can't cook with an unknown mixture
+  const t = traitsOf(ing);
+  if (ing.e_number || ['upf-marker', 'refined-starch', 'sweetener', 'sugar-alcohol', 'artificial-colour', 'trans-fat', 'additive'].some((x) => t.has(x as Trait))) return 'unfamiliar';
+  if (ing.history_of_use === 'traditional') return 'kitchen';
+  return CHEMICAL.test(name) ? 'unfamiliar' : 'kitchen';
+}
+
+/** For names the database doesn't know: only call it unfamiliar when it plainly looks industrial. */
+export function kitchenClassFromName(raw: string): KitchenClass | null {
+  const n = raw.toLowerCase().trim();
+  if (NUTRIENT.test(n)) return 'nutrient';
+  if (PANTRY.test(n)) return 'kitchen';
+  if (CHEMICAL.test(n) || traitsFromName(n).some((t) => t === 'upf-marker' || t === 'artificial-colour' || t === 'trans-fat')) return 'unfamiliar';
+  return null;
+}

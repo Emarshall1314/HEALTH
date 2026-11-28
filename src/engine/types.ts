@@ -202,4 +202,8 @@ export interface ProductScore {
   bannedElsewhere: BannedElsewhereNote[];
   alerts: string[];
   rubricVersion: string;
+  /** Every ceiling-level problem, most serious first, whether or not it was the binding one. */
+  issues: string[];
+  /** Foods: ingredient names by whether you'd cook with them. */
+  kitchen?: { kitchen: string[]; unfamiliar: string[]; nutrients: string[]; unknown: string[] };
 }

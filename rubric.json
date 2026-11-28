@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "All scoring numbers live here. Changing this file and bumping version re-scores everything.",
   "bands": [
     {
@@ -972,21 +972,37 @@
         "cap": 49,
         "label": "{n} different added sugars"
       },
-      "ultra_processed": [
-        {
-          "min_count": 6,
-          "cap": 49
-        },
-        {
-          "min_count": 3,
-          "cap": 59
-        }
-      ],
-      "ultra_processed_label": "{n} ultra-processing markers (industrial additives, dyes, refined starches)",
       "trans_fat": {
         "cap": 39,
         "label": "contains partially hydrogenated oil (trans fat)"
       }
+    },
+    "kitchen": {
+      "_note": "Rule of thumb: food made of things you cook with beats food made of things you've never heard of, even harmless ones. Classes in src/engine/traits.ts kitchenClass(). Added vitamins and minerals are neutral.",
+      "unfamiliar_penalty": 25,
+      "endpoint": "processing",
+      "label": "not an everyday kitchen ingredient",
+      "points_per_unfamiliar": 3,
+      "max_points": 30,
+      "caps": [
+        {
+          "min_count": 9,
+          "cap": 49
+        },
+        {
+          "min_count": 6,
+          "cap": 59
+        },
+        {
+          "min_count": 4,
+          "cap": 69
+        },
+        {
+          "min_count": 2,
+          "cap": 79
+        }
+      ],
+      "cap_label": "{n} ingredients you wouldn't find in a kitchen"
     }
   }
 }

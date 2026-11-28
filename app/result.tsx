@@ -108,6 +108,17 @@ export default function Result() {
 
       <Text style={[type.body, { fontWeight: '600' }]}>{s.headline}</Text>
 
+      {s.kitchen && s.kitchen.kitchen.length + s.kitchen.unfamiliar.length > 0 && (
+        <View style={styles.kitchenRow}>
+          <Ionicons name={s.kitchen.unfamiliar.length ? 'flask-outline' : 'restaurant-outline'} size={18} color={s.kitchen.unfamiliar.length ? colors.warn : colors.band.great} />
+          <Text style={[type.small, { flex: 1, color: colors.text }]}>
+            {s.kitchen.unfamiliar.length
+              ? `${s.kitchen.kitchen.length} of ${s.kitchen.kitchen.length + s.kitchen.unfamiliar.length} ingredients are things you'd cook with. Not kitchen ingredients: ${s.kitchen.unfamiliar.map(displayName).join(', ')}.`
+              : `All ${s.kitchen.kitchen.length} ingredients are things you'd cook with.`}
+          </Text>
+        </View>
+      )}
+
       {/* Diets */}
       {isFood && dietFits.length > 0 && (
         <View style={{ gap: space.sm }}>
@@ -162,13 +173,15 @@ export default function Result() {
               onPress={() => i.score && setSheet(i.score.ingredientId)}
               style={[styles.chip, { borderColor: scoreColor(i.score?.score) }, !i.score && styles.chipUnknown]}
             >
-              <View style={[styles.dot, { backgroundColor: scoreColor(i.score?.score) }]} />
+              {s.kitchen?.unfamiliar.includes(i.score?.name ?? i.name)
+                ? <Ionicons name="flask-outline" size={13} color={colors.warn} />
+                : <View style={[styles.dot, { backgroundColor: scoreColor(i.score?.score) }]} />}
               <Text style={[styles.chipText, !i.score && { color: colors.muted }]}>{displayName(i.score ? i.score.name : i.name)}</Text>
             </Pressable>
           ))}
         </View>
         <Text style={type.small}>
-          {lookingUp && s.unknowns.length > 0 ? `Looking up ${s.unknowns.length} unknown ingredient${s.unknowns.length === 1 ? '' : 's'} online…` : 'Tap an ingredient for what it is and where it comes from. Grey = unknown (not "safe").'}
+          {lookingUp && s.unknowns.length > 0 ? `Looking up ${s.unknowns.length} unknown ingredient${s.unknowns.length === 1 ? '' : 's'} online…` : 'Tap an ingredient for what it is and where it comes from. Flask = not a kitchen ingredient. Grey = unknown (not "safe").'}
         </Text>
         {a.parsed.mayContain.length > 0 && <Text style={type.small}>May contain (not scored): {a.parsed.mayContain.join(', ')}</Text>}
       </View>
@@ -221,6 +234,7 @@ const styles = StyleSheet.create({
   meter: { width: '90%', height: 5, borderRadius: 3, backgroundColor: colors.surfaceAlt, overflow: 'hidden' },
   meterFill: { height: 5, backgroundColor: colors.primary },
   diet: { flexDirection: 'row', gap: space.md, padding: space.md, borderRadius: radius.md, alignItems: 'flex-start' },
+  kitchenRow: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start', backgroundColor: colors.surface, borderRadius: radius.md, padding: space.md },
   dietPrompt: { flexDirection: 'row', gap: space.sm, alignItems: 'center', padding: space.md, borderRadius: radius.md, backgroundColor: colors.primarySoft },
   concernRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
