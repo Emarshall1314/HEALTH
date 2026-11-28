@@ -61,3 +61,20 @@ describe('real foods, real database', () => {
     expect(['good', 'caution']).toContain(s.band);
   });
 });
+
+describe('FDA delisted colour additives are not ingredient bans', () => {
+  const db = seedCopy();
+  beforeAll(async () => { await migrate(db); });
+  const us = (id: string) => db.getAllSync<{ use: string; reason: string }>("SELECT use, reason FROM market_status WHERE ingredient_id = ? AND market = 'US' AND status = 'banned'", id);
+
+  it.each([['corn-starch'], ['e551'], ['e572'], ['e559'], ['ci-14700'], ['ci-60725']])('%s is not banned in the US', (id) => {
+    expect(us(id)).toEqual([]);
+  });
+  it('a delisted certified dye still is (FD&C Red No. 2 / amaranth)', () => {
+    expect(us('e123').map((r) => r.reason)).toContain('FD&C Red No. 2: delisted as a colour additive, formerly subject to certification');
+  });
+  it('cornstarch in a powder gets no ban note', () => {
+    const r = analyse({ ingredientsText: 'Corn starch, talc-free mica, magnesium stearate, silica', useType: 'leave-on', homeMarket: 'CA', today: '2026-11-28' }, ingredientStore(db)).ingredients;
+    expect(r.bannedElsewhere.filter((n) => n.market === 'US')).toEqual([]);
+  });
+});

@@ -176,4 +176,13 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE products ADD COLUMN source_url TEXT;
   ALTER TABLE scans ADD COLUMN source_url TEXT;
   `,
+  `
+  -- FDA "delisted" colour additives were read as bans for every use. Delisted only means no longer approved as a
+  -- colour: only the certified synthetic dyes (and pre-1938 ones, and lead acetate) are real bans. Clear the rest
+  -- from ingredients this phone identified itself; bundled ones are corrected by the database update.
+  DELETE FROM market_status WHERE market = 'US' AND source_url LIKE '%hfpappexternal.fda.gov%'
+    AND reason NOT LIKE '%subject to certification%' AND reason NOT LIKE '%prior to 1938%' AND reason NOT LIKE 'Lead Acetate:%';
+  DELETE FROM market_status WHERE ingredient_id LIKE 'u-%' AND market = 'US' AND source_url LIKE '%hfpappexternal.fda.gov%'
+    AND (reason LIKE 'D&C Blue No. 3:%' OR reason LIKE 'Ext. D&C Red No. 24:%' OR reason LIKE 'FD&C Yellow No. 1:%');
+  `,
 ];

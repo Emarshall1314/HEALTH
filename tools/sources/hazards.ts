@@ -212,18 +212,29 @@ export async function importFdaColors(seed: Seed) {
   const start = lines.findIndex((l) => l.startsWith('CAS Reg No'));
   const rows = csvRows(lines.slice(start).join('\n'), { columns: true }) as unknown as Record<string, string>[];
   let n = 0;
+  // Some delisted colours share a CAS number with one that is still approved (D&C Blue No. 3 / D&C Violet No. 2,
+  // Ext. D&C Red No. 24 / FD&C Red No. 4): those are matched by name only, or the approved one would look banned.
+  const approvedCas = new Set(rows.filter((r) => !/delisted/i.test(r['Status'] ?? '')).flatMap((r) => casList(r['CAS Reg No or other ID code'])));
   for (const r of rows) {
     const status = (r['Status'] ?? '').trim();
     if (!/delisted/i.test(status)) continue;
+    // "Delisted" means no longer approved *as a colour additive* under that listing, not banned as an ingredient.
+    // Only the synthetic certified dyes (FD&C / D&C / Ext. D&C, "formerly subject to certification") and dyes
+    // delisted before 1938 have no other use, so only those count as bans. "Formerly exempt" rows are mostly
+    // ordinary ingredients (cornstarch, silica, kaolin, magnesium stearate...) or colours approved under another
+    // listing (cochineal -> carmine, curcumin -> turmeric). Lead acetate is the one exempt colour FDA withdrew outright.
+    const colorName = (r['Color'] ?? '').trim();
+    if (!/subject to certification|prior to 1938/i.test(status) && !/^lead acetate$/i.test(colorName)) continue;
     const former = r['Former use'] ?? '';
     const uses: MarketUse[] = [];
     if (/food/i.test(former)) uses.push('food');
     if (/cosmetic/i.test(former)) uses.push('leave-on', 'rinse-off');
-    for (const use of uses) seed.addRef({ cas: casList(r['CAS Reg No or other ID code']), names: [(r['Color'] ?? '').trim()], market: { market: 'US', use, status: 'banned', reason: `${(r['Color'] ?? '').trim()}: ${status}`, source_url: FDA_COLORS_PAGE, as_of: asOf } });
-    const id = seed.resolve({ cas: casList(r['CAS Reg No or other ID code']), names: [(r['Color'] ?? '').trim()] });
+    const cas = casList(r['CAS Reg No or other ID code']).filter((c) => !approvedCas.has(c));
+    for (const use of uses) seed.addRef({ cas, names: [colorName], market: { market: 'US', use, status: 'banned', reason: `${colorName}: ${status.replace(/^delisted/i, 'delisted as a colour additive')}`, source_url: FDA_COLORS_PAGE, as_of: asOf } });
+    const id = seed.resolve({ cas, names: [colorName] });
     if (!id) continue;
     for (const use of uses) {
-      seed.addMarket({ ingredient_id: id, market: 'US', use, status: 'banned', reason: `${(r['Color'] ?? '').trim()}: ${status}`, source_url: FDA_COLORS_PAGE, as_of: asOf });
+      seed.addMarket({ ingredient_id: id, market: 'US', use, status: 'banned', reason: `${colorName}: ${status.replace(/^delisted/i, 'delisted as a colour additive')}`, source_url: FDA_COLORS_PAGE, as_of: asOf });
       n++;
     }
   }
