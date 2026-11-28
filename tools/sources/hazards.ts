@@ -10,7 +10,7 @@ import { casList, Seed, today } from '../lib/model';
 const DATA = join(__dirname, '..', 'data');
 const MANUAL = join(__dirname, '..', 'manual');
 
-const csvRows = (text: string, opts: object = {}) =>
+export const csvRows = (text: string, opts: object = {}) =>
   parseCsv(text, { relax_column_count: true, relax_quotes: true, skip_empty_lines: true, bom: true, ...opts }) as string[][];
 
 const decode = (s: string) =>

@@ -14,6 +14,7 @@ import { scoreIngredient } from '../src/engine/scoreIngredient';
 import type { EvidenceLevel, HistoryOfUse } from '../src/engine/types';
 import { Seed, today } from './lib/model';
 import { importCosing, importEdLists, importFdaColors, importHotlist, importIarc, importManualMarket, importProp65 } from './sources/hazards';
+import { applyEvidence } from './sources/evidence';
 import { enrichCas } from './sources/pubchem';
 import { loadTaxonomies } from './sources/taxonomies';
 
@@ -85,6 +86,7 @@ async function main() {
   const p65 = importProp65(seed);
   const hotlist = importHotlist(seed);
   importManualMarket(seed);
+  await applyEvidence(seed);
   applyDrafts(seed);
   applyCurated(seed);
 
@@ -107,7 +109,8 @@ async function main() {
   db.exec(`PRAGMA user_version = ${MIGRATIONS.length}`);
   db.exec('BEGIN');
   const insIng = db.prepare(`INSERT INTO ingredients (id, canonical_name, inci_name, e_number, cas_number, category, domains, score_ingested, score_topical, confidence,
-    evidence_level, history_of_use, undisclosed_mixture, summary, status, origin, rubric_version, last_reviewed, wikidata, traits) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    evidence_level, history_of_use, undisclosed_mixture, summary, status, origin, rubric_version, last_reviewed, wikidata, traits, summary_source, evidence_basis)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   // Most-used first, so rowid order is the review order.
   for (const i of [...seed.ingredients.values()].sort((a, b) => b.frequency - a.frequency)) {
     const ing = scoreIngredient(i, store, { ...ctx, useType: 'ingested' });
@@ -115,7 +118,8 @@ async function main() {
     insIng.run(i.id, i.canonical_name, i.inci_name ?? null, i.e_number ?? null, i.cas_number ?? null, i.category, i.domains,
       i.domains === 'topical' ? null : ing.score, i.domains === 'food' ? null : top.score, ing.confidence,
       i.evidence_level, i.history_of_use, i.undisclosed_mixture ? 1 : 0, i.summary ?? null, i.status, i.origin,
-      defaultRubric.version, i.last_reviewed ?? null, i.wikidata ?? null, i.traits?.length ? JSON.stringify(i.traits) : null);
+      defaultRubric.version, i.last_reviewed ?? null, i.wikidata ?? null, i.traits?.length ? JSON.stringify(i.traits) : null,
+      i.summary_source ?? null, i.evidence_basis ?? null);
   }
   const insSyn = db.prepare('INSERT OR IGNORE INTO synonyms (text_normalized, ingredient_id, type, lang) VALUES (?,?,?,?)');
   const insFts = db.prepare('INSERT INTO synonyms_fts (text_normalized, ingredient_id) VALUES (?,?)');

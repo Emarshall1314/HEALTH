@@ -99,8 +99,10 @@ export async function fetchAbout(db: Db, ing: Ingredient & { wikidata?: string |
   const now = opts.now ?? new Date();
   const wiki = await wikipediaSummary(ing, fetchImpl).catch(() => null);
   let about: About = {
-    summary: wiki?.text ?? null, origin: null, history: null, manufacturing: null,
-    sources: wiki ? [{ url: wiki.url, label: 'Wikipedia' }] : [], provider: 'wikipedia', fetchedAt: now.toISOString(),
+    // Wikipedia first; otherwise the database's own summary (Open Food Facts, PubChem, CosIng), with its source.
+    summary: wiki?.text ?? ing.summary ?? null, origin: null, history: null, manufacturing: null,
+    sources: wiki ? [{ url: wiki.url, label: 'Wikipedia' }] : ing.summary && ing.summary_source ? [{ url: ing.summary_source, label: label(ing.summary_source) }] : [],
+    provider: 'wikipedia', fetchedAt: now.toISOString(),
   };
   if (opts.llm) {
     try {
@@ -134,5 +136,5 @@ export async function fetchAbout(db: Db, ing: Ingredient & { wikidata?: string |
 /** What the database alone knows, for offline use before a profile was fetched. */
 export function offlineAbout(ing: Ingredient): About {
   const history = { traditional: 'Eaten or used for centuries.', long_commercial: 'Decades of approved commercial use.', novel: 'Recent or little studied.' }[ing.history_of_use];
-  return { summary: ing.summary ?? null, origin: null, history, manufacturing: null, sources: [], provider: 'database', fetchedAt: '' };
+  return { summary: ing.summary ?? null, origin: null, history, manufacturing: null, sources: ing.summary_source ? [{ url: ing.summary_source, label: label(ing.summary_source) }] : [], provider: 'database', fetchedAt: '' };
 }

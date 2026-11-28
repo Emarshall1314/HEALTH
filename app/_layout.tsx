@@ -1,7 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { SQLiteProvider, useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { useEffect } from 'react';
-import { AppState, Pressable, View } from 'react-native';
+import { AppState, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { mergeBundledSeed } from '../src/data/bundledSeed';
 import { DB_NAME, migrate } from '../src/data/db';
@@ -32,6 +32,25 @@ function HeaderIcon({ icon, label, to }: { icon: IconName; label: string; to: '/
     <Pressable onPress={() => router.push(to)} accessibilityRole="button" accessibilityLabel={label} hitSlop={12} style={{ padding: 4 }}>
       <Ionicons name={icon} size={24} color={colors.text} />
     </Pressable>
+  );
+}
+
+/** A screen that throws shows what went wrong (screenshot it) instead of closing the app. */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 12 }}>
+      <Ionicons name="bug-outline" size={40} color={colors.danger} />
+      <Text style={{ fontSize: 20, fontWeight: '700', color: colors.text }}>Something went wrong</Text>
+      <Text style={{ color: colors.muted }}>Take a screenshot of this to report it, then try again.</Text>
+      <Text selectable style={{ color: colors.text, fontWeight: '600' }}>{error.message}</Text>
+      <Text selectable style={{ color: colors.muted, fontSize: 11 }}>{(error.stack ?? '').split('\n').slice(0, 8).join('\n')}</Text>
+      <Pressable onPress={retry} style={{ backgroundColor: colors.primary, padding: 14, borderRadius: 12, alignItems: 'center' }} accessibilityRole="button">
+        <Text style={{ color: '#fff', fontWeight: '600' }}>Try again</Text>
+      </Pressable>
+      <Pressable onPress={() => { if (router.canDismiss()) router.dismissAll(); retry(); }} style={{ padding: 12, alignItems: 'center' }} accessibilityRole="button">
+        <Text style={{ color: colors.primary, fontWeight: '600' }}>Back to Scan</Text>
+      </Pressable>
+    </ScrollView>
   );
 }
 

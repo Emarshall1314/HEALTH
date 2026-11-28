@@ -185,4 +185,9 @@ export const MIGRATIONS: string[] = [
   DELETE FROM market_status WHERE ingredient_id LIKE 'u-%' AND market = 'US' AND source_url LIKE '%hfpappexternal.fda.gov%'
     AND (reason LIKE 'D&C Blue No. 3:%' OR reason LIKE 'Ext. D&C Red No. 24:%' OR reason LIKE 'FD&C Yellow No. 1:%');
   `,
+  `
+  -- Where an entry's summary came from, and what its evidence level rests on (JSON [{text, url}]).
+  ALTER TABLE ingredients ADD COLUMN summary_source TEXT;
+  ALTER TABLE ingredients ADD COLUMN evidence_basis TEXT;
+  `,
 ];

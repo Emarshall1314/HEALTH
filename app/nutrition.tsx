@@ -74,8 +74,7 @@ export default function Nutrition() {
       },
       nutritionOcr: undefined,
     });
-    leave();
-    goToResult();
+    leave(goToResult);
   };
 
   const unitFor = (f: PanelField) => (f === 'energy_kj' ? energyUnit : f === 'salt' ? (saltUnit === 'sodium' ? 'mg' : 'g') : 'g');
@@ -138,7 +137,7 @@ export default function Nutrition() {
       )}
 
       <Button label={complete ? 'Use these values' : !basisOk ? 'Enter the serving size' : `Fill in ${missing.map((f) => labelFor(f, FIELDS.find(([x]) => x === f)![1]).toLowerCase()).join(', ')}`} onPress={save} disabled={!complete} icon={complete ? 'checkmark' : undefined} />
-      <Button label={previous === 'camera' ? 'Retake photo' : 'Photograph the table instead'} icon="camera-outline" kind="secondary" onPress={() => { leave(); retake('nutrition', previous); }} />
+      <Button label={previous === 'camera' ? 'Retake photo' : 'Photograph the table instead'} icon="camera-outline" kind="secondary" onPress={() => leave(() => retake('nutrition', previous))} />
     </Screen>
   );
 }

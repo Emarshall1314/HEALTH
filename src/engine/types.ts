@@ -23,6 +23,10 @@ export interface Ingredient {
   evidence_level: EvidenceLevel;
   history_of_use: HistoryOfUse;
   summary?: string;
+  /** Where the summary came from (OFF, PubChem...). */
+  summary_source?: string;
+  /** JSON [{text, url}]: the reviews or listings the evidence level rests on. */
+  evidence_basis?: string;
   status: EntryStatus;
   origin: Origin;
   /** Label conventions like "fragrance" / "natural flavors": contents unknown. */

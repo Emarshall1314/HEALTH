@@ -62,4 +62,8 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   page blocks apps). Saved as source 'web' + source_url and labelled "found online" on the result. Search by name: app/search.tsx.
 - Makeup "+/-" / "may contain" colorant lists are shade ingredients (ParsedItem.shade) and are scored; a food's
   "may contain" stays cross-contact. One-ingredient-per-line lists are split on line breaks (parse.linesToCommas).
+- Built-in summaries and evidence levels come from public data at build time, no AI (tools/sources/evidence.ts): each
+  evidence level rests on a listed review/listing stored in ingredients.evidence_basis (JSON [{text,url}]), shown on the
+  ingredient screen. Run seeds with `npm run seed -- --food 1500 --beauty 1300` (the shipped size).
+- Screen-level crashes show app/_layout.tsx ErrorBoundary (message + stack) instead of closing the app.
 - "Don't use" on an AI entry (setEntryUsed) sticks: it is never refreshed or re-created; "Use again" undoes it.

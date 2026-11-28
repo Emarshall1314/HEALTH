@@ -64,6 +64,9 @@ export default function IngredientDetail() {
   const cur = scores[route];
   const avoided = prefs.avoid.includes(ing.id);
   const markets = store.marketStatusFor(ing.id);
+  // What the evidence level rests on (a review or listing, each with its source), built from public data.
+  let basis: { text: string; url: string }[] = [];
+  try { basis = ing.evidence_basis ? JSON.parse(ing.evidence_basis) : []; } catch { /* old entry */ }
   const ids = [ing.inci_name && `INCI ${ing.inci_name}`, ing.e_number, ing.cas_number && `CAS ${ing.cas_number}`].filter(Boolean).join(' · ');
   const relevantRoutes = ROUTES.filter((r) => ing.domains === 'both' || (ing.domains === 'food' ? r.use === 'ingested' : r.use !== 'ingested'));
 
@@ -160,6 +163,12 @@ export default function IngredientDetail() {
         <SectionTitle>Evidence</SectionTitle>
         <Card>
           <Text style={type.body}>{EVIDENCE[ing.evidence_level]}</Text>
+          {basis.map((b) => (
+            <View key={b.text} style={styles.step}>
+              <Text style={type.small}>• {b.text}</Text>
+              <SourceLink url={b.url} />
+            </View>
+          ))}
           <Text style={type.body}>{HISTORY[ing.history_of_use]}</Text>
           {ing.status !== 'curated' && <Text style={type.small}>Unreviewed entries count at 80% confidence.</Text>}
         </Card>

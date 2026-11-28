@@ -2,7 +2,7 @@
 // Rules: one result screen per scan (edits and extra photos return to it, they don't stack a new one);
 // transient steps (lookup, crop) are replaced by the next step, so back skips them.
 import { router, useNavigation, usePreventRemove, type Href } from 'expo-router';
-import { useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 
 /** Back to the result already in the stack (it re-reads the scan), or replace this step with one. */
@@ -35,18 +35,24 @@ export function usePreviousRoute(): string | undefined {
 }
 
 /**
- * Ask before back (button, gesture or header arrow) throws away typing. Returns `leave`: call it just
- * before navigating away on purpose (saving), so that doesn't ask.
+ * Ask before back (button, gesture or header arrow) throws away typing. Returns `leaveThen(go)`: use it to
+ * navigate away on purpose (saving). It lifts the protection first and navigates once that has taken effect.
  */
-export function useConfirmDiscard(dirty: boolean, what: string): () => void {
-  const navigation = useNavigation();
-  const leaving = useRef(false);
-  usePreventRemove(dirty, ({ data }) => {
-    if (leaving.current) { navigation.dispatch(data.action); return; }
+export function useConfirmDiscard(dirty: boolean, what: string): (go: () => void) => void {
+  // expo-router's usePreventRemove keeps blocking while its flag is true, and the flag is React state:
+  // navigating in the same tick is blocked, and re-dispatching from the callback loops (that crashed the app
+  // on "Score it"). So the flag goes false first, and the navigation runs after that render.
+  const [pending, setPending] = useState<{ go: () => void } | null>(null);
+  useEffect(() => {
+    if (!pending) return;
+    const t = setTimeout(pending.go, 0);
+    return () => clearTimeout(t);
+  }, [pending]);
+  usePreventRemove(dirty && !pending, ({ repeat }) => {
     Alert.alert('Discard your changes?', `${what} hasn't been used yet.`, [
       { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+      { text: 'Discard', style: 'destructive', onPress: repeat },
     ]);
   });
-  return () => { leaving.current = true; };
+  return (go) => setPending({ go });
 }

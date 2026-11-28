@@ -1,5 +1,5 @@
 // Settings: diets, things to always flag, where you live, the AI provider (any; key kept in secure storage), data.
-import { router, useNavigation, usePreventRemove } from 'expo-router';
+import { router, usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Switch, Text, View } from 'react-native';
@@ -38,7 +38,6 @@ export default function Settings() {
   // AI settings only take effect when saved: ask before leaving with unsaved changes (Android back included).
   const [dirty, setDirty] = useState(false);
   const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); setDirty(true); };
-  const navigation = useNavigation();
   const [updateStatus, setUpdateStatus] = useState('');
   const [diets, setDietsState] = useState<string[]>(() => getDiets(db));
   const toggleDiet = (id: string) => {
@@ -89,11 +88,11 @@ export default function Settings() {
     if (enabled) resolveInBackground(db);
   };
 
-  usePreventRemove(dirty, ({ data }) => {
+  usePreventRemove(dirty, ({ repeat }) => {
     Alert.alert('Save the AI settings?', "You changed them but didn't save.", [
       { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
-      { text: 'Save', onPress: () => { save().then(() => navigation.dispatch(data.action)).catch(() => {}); } },
+      { text: 'Discard', style: 'destructive', onPress: repeat },
+      { text: 'Save', onPress: () => { save().then(repeat).catch(() => {}); } },
     ]);
   });
 

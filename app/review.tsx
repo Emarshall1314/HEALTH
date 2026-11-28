@@ -61,8 +61,7 @@ export default function Review() {
   const go = () => {
     if (!useType) return;
     updateDraft({ text, useType });
-    leave();
-    goToResult();
+    leave(goToResult);
   };
 
   return (
@@ -126,7 +125,7 @@ export default function Review() {
       </View>
 
       <Button label={useType ? 'Score it' : 'Choose a product type first'} icon="arrow-forward" onPress={go} disabled={!useType || !text.trim()} />
-      {draft.method === 'label photo' && <Pill label="Retake photo" icon="camera" onPress={() => { leave(); retake('label', previous); }} />}
+      {draft.method === 'label photo' && <Pill label="Retake photo" icon="camera" onPress={() => leave(() => retake('label', previous))} />}
     </Screen>
   );
 }
