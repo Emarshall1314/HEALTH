@@ -11,7 +11,7 @@ import { getDraft, resetDraft, updateDraft } from '../src/state/draft';
 import { ago, scoreColor, SourceLink } from '../src/ui/bits';
 import { Button } from '../src/ui/Button';
 import { IngredientSheet } from '../src/ui/IngredientSheet';
-import { Card, Ionicons, Notice, Screen, ScoreRing, SectionTitle, type IconName } from '../src/ui/kit';
+import { Card, GradeBadge, Ionicons, Notice, Screen, ScoreRing, SectionTitle, type IconName } from '../src/ui/kit';
 import { bandLabel, colors, displayName, radius, space, type, useShort } from '../src/ui/theme';
 import { useAnalysis } from '../src/ui/useAnalysis';
 
@@ -92,16 +92,22 @@ export default function Result() {
             {a.nutrition ? (
               <>
                 <ScoreRing score={a.nutrition.score} color={colors.band[a.nutrition.band]} label="Nutrition score" />
-                <Text style={[styles.band, { color: colors.band[a.nutrition.band] }]}>Nutri-Score {a.nutrition.grade}</Text>
+                <View style={styles.gradeRow}><Text style={type.small}>Nutri-Score</Text><GradeBadge grade={a.nutrition.grade} /></View>
               </>
             ) : (
               <>
                 <View style={styles.emptyRing}><Ionicons name="camera-outline" size={28} color={colors.faint} /></View>
                 <Text style={[type.small, { textAlign: 'center' }]}>No nutrition data.{'\n'}Tap to photograph the panel</Text>
+                <Pressable onPress={() => router.push({ pathname: '/nutrition', params: { from: 'result' } })} hitSlop={8} accessibilityRole="button"><Text style={styles.how}>or type the values ›</Text></Pressable>
               </>
             )}
             {draft.novaGroup !== undefined && <Text style={styles.nova}>NOVA {draft.novaGroup} of 4</Text>}
-            {a.nutrition && <Text style={styles.how}>How? ›</Text>}
+            {a.nutrition && (
+              <View style={styles.gradeRow}>
+                <Text style={styles.how}>How? ›</Text>
+                <Pressable onPress={() => router.push({ pathname: '/nutrition', params: { from: 'result' } })} hitSlop={8} accessibilityRole="button" accessibilityLabel="Edit the nutrition values"><Text style={styles.how}>Edit</Text></Pressable>
+              </View>
+            )}
           </Card>
         )}
       </View>
@@ -228,6 +234,7 @@ const styles = StyleSheet.create({
   scores: { flexDirection: 'row', gap: space.md },
   scoreCard: { flex: 1, minWidth: 0, alignItems: 'center', gap: space.sm, paddingHorizontal: space.md },
   band: { fontWeight: '700', fontSize: 15 },
+  gradeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   how: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   emptyRing: { width: 96, height: 96, borderRadius: 48, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   nova: { fontSize: 12, color: colors.text, borderWidth: 1, borderColor: colors.line, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 },

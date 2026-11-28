@@ -1,4 +1,4 @@
-import { parseNutritionPanel } from '../nutritionPanel';
+import { parseNutritionPanel, toPer100 } from '../nutritionPanel';
 
 describe('nutrition panel OCR', () => {
   it('Canadian bilingual panel, per serving, sodium in mg', () => {
@@ -53,5 +53,18 @@ Protein 2g`);
     const r = parseNutritionPanel('Sugars 5 g');
     expect(r.basis).toBeNull();
     expect(r.notes[0]).toMatch(/serving size/);
+  });
+});
+
+describe('typed values from a Canadian label', () => {
+  const ca = { servingG: 40, energy: 'kcal', salt: 'sodium' } as const;
+  it('converts per serving, Calories and sodium mg to per 100 g, kJ and salt g', () => {
+    expect(toPer100('energy_kj', 160, ca)).toBeCloseTo(1673.6);
+    expect(toPer100('salt', 200, ca)).toBeCloseTo(1.25);
+    expect(toPer100('sugars', 12, ca)).toBeCloseTo(30);
+  });
+  it('per 100 g in kJ and salt is left as typed', () => {
+    expect(toPer100('energy_kj', 1500, { energy: 'kJ', salt: 'salt' })).toBe(1500);
+    expect(toPer100('salt', 0.8, { energy: 'kJ', salt: 'salt' })).toBe(0.8);
   });
 });

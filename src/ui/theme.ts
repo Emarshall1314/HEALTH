@@ -16,10 +16,7 @@ export const colors = {
   warnSoft: '#FFF2DC',
   okSoft: '#E7F3E8',
   unknown: '#9A9A94',
-  // Kept for older screens.
-  card: '#FFFFFF',
-  accent: '#2D5D7B',
-  caution: '#E08E0B',
+  nutri: { A: '#038141', B: '#85BB2F', C: '#E5B700', D: '#EE8100', E: '#E63E11' } as Record<string, string>,
   band: { great: '#2E7D32', good: '#6A9F2E', caution: '#D98A0B', avoid: '#C62828' } as Record<BandId, string>,
 };
 

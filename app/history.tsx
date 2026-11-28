@@ -2,47 +2,80 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { deleteScan, getPrefs, ingredientStore, listScans, type ScanRow } from '../src/data/db';
 import { activeRubric } from '../src/data/rubricStore';
-import type { BandId } from '../src/engine/types';
+import type { BandId, UseType } from '../src/engine/types';
 import { analyse } from '../src/pipeline';
 import { useDataVersion } from '../src/state/dataVersion';
 import { setDraft } from '../src/state/draft';
-import { ago, scoreColor } from '../src/ui/bits';
-import { bandLabel, colors, useLabel } from '../src/ui/theme';
+import { scoreColor } from '../src/ui/bits';
+import { Empty, GradeBadge, Input, Ionicons, Pill, ScoreRing, Segmented, type IconName } from '../src/ui/kit';
+import { bandLabel, colors, radius, space, type, useShort } from '../src/ui/theme';
 
-type Filter = 'all' | BandId | 'unknown';
-const FILTERS: Filter[] = ['all', 'great', 'good', 'caution', 'avoid', 'unknown'];
+type Band = BandId | 'unknown';
+type Kind = 'all' | 'food' | 'care';
+type Sort = 'newest' | 'best' | 'worst';
+const BANDS: Band[] = ['great', 'good', 'caution', 'avoid', 'unknown'];
+const METHOD_ICON: Record<string, IconName> = { barcode: 'barcode-outline', 'label photo': 'camera-outline', typed: 'create-outline' };
+
+interface Scored { row: ScanRow; score: number | null; band: BandId | null; incomplete: boolean; grade?: string; alert: boolean }
+
+/** "Today", "Yesterday", "This week", then month names. */
+function dayGroup(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((start(now) - start(d)) / 86400000);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return 'This week';
+  return d.toLocaleDateString(undefined, { month: 'long', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+}
 
 export default function History() {
   const db = useSQLiteContext();
   const [rows, setRows] = useState<ScanRow[]>([]);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  const [bands, setBands] = useState<Band[]>([]);
+  const [kind, setKind] = useState<Kind>('all');
+  const [sort, setSort] = useState<Sort>('newest');
 
   useFocusEffect(useCallback(() => { setRows(listScans(db)); }, [db]));
 
   const dataVersion = useDataVersion();
-  const scored = useMemo(() => {
+  const scored = useMemo<Scored[]>(() => {
     const store = ingredientStore(db);
     const prefs = getPrefs(db);
     const rubric = activeRubric(db);
     return rows.map((r) => {
       const a = analyse({ ingredientsText: r.ingredientsRaw, useType: r.useType, homeMarket: prefs.homeMarket, prefs: { avoid: prefs.avoid, sensitivities: prefs.sensitivities }, nutriments: r.nutriments, foodCategory: r.foodCategory }, store, rubric);
-      return { row: r, score: a.ingredients.score, band: a.ingredients.band, incomplete: a.ingredients.incomplete, nutrition: a.nutrition, alert: a.ingredients.alerts.length > 0 };
+      return { row: r, score: a.ingredients.score, band: a.ingredients.band, incomplete: a.ingredients.incomplete, grade: a.nutrition?.grade, alert: a.ingredients.alerts.length > 0 };
     });
   }, [rows, db, dataVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const shown = scored.filter((x) => {
-    const q = query.trim().toLowerCase();
-    const text = `${x.row.name ?? ''} ${x.row.brand ?? ''} ${x.row.ingredientsRaw}`.toLowerCase();
-    if (q && !text.includes(q)) return false;
-    if (filter === 'all') return true;
-    if (filter === 'unknown') return x.band === null;
-    return x.band === filter;
-  });
+  const isKind = (u: UseType) => kind === 'all' || (kind === 'food') === (u === 'ingested');
+  const q = query.trim().toLowerCase();
+  const matchesText = (x: Scored) => !q || `${x.row.name ?? ''} ${x.row.brand ?? ''} ${x.row.ingredientsRaw}`.toLowerCase().includes(q);
+  const pool = scored.filter((x) => isKind(x.row.useType) && matchesText(x));
+  const counts = Object.fromEntries(BANDS.map((b) => [b, pool.filter((x) => (x.band ?? 'unknown') === b).length])) as Record<Band, number>;
+  const shown = pool.filter((x) => !bands.length || bands.includes(x.band ?? 'unknown'));
+
+  const sections = useMemo(() => {
+    if (sort !== 'newest') {
+      const v = (x: Scored) => x.score ?? (sort === 'best' ? -1 : 101);
+      return [{ title: sort === 'best' ? 'Best first' : 'Worst first', data: [...shown].sort((a, b) => (sort === 'best' ? v(b) - v(a) : v(a) - v(b))) }];
+    }
+    const out: { title: string; data: Scored[] }[] = [];
+    for (const x of shown) {
+      const title = dayGroup(x.row.timestamp);
+      if (out.at(-1)?.title !== title) out.push({ title, data: [] });
+      out.at(-1)!.data.push(x);
+    }
+    return out;
+  }, [shown, sort]);
+
+  const toggleBand = (b: Band) => setBands((cur) => (cur.includes(b) ? cur.filter((x) => x !== b) : [...cur, b]));
 
   const open = (r: ScanRow) => {
     setDraft({
@@ -58,34 +91,50 @@ export default function History() {
       { text: 'Delete', style: 'destructive', onPress: () => { deleteScan(db, r.id); setRows(listScans(db)); } },
     ]);
 
+  if (!rows.length) {
+    return (
+      <View style={styles.page}>
+        <Empty icon="time-outline" title="No scans yet">Everything you scan is kept here and re-scored whenever the rules or the database change.</Empty>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.page}>
       <View style={styles.controls}>
-        <TextInput style={styles.search} value={query} onChangeText={setQuery} placeholder="Search name or ingredient" placeholderTextColor={colors.muted} autoCorrect={false} />
-        <View style={styles.filters}>
-          {FILTERS.map((f) => (
-            <Pressable key={f} onPress={() => setFilter(f)} style={[styles.filter, filter === f && styles.filterOn]}>
-              <Text style={[styles.filterText, filter === f && styles.filterTextOn]}>{f === 'all' ? 'All' : f === 'unknown' ? 'Unknown' : bandLabel[f]}</Text>
-            </Pressable>
+        <Input icon="search" value={query} onChangeText={setQuery} onClear={() => setQuery('')} placeholder="Search name, brand or ingredient" autoCorrect={false} />
+        <Segmented value={kind} onChange={setKind} options={[{ value: 'all', label: 'All' }, { value: 'food', label: 'Food' }, { value: 'care', label: 'Personal care' }]} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} keyboardShouldPersistTaps="handled">
+          {BANDS.map((b) => (
+            <Pill key={b} label={`${b === 'unknown' ? 'No score' : bandLabel[b]} ${counts[b]}`} selected={bands.includes(b)} onPress={() => toggleBand(b)} />
           ))}
-        </View>
+          <View style={styles.divider} />
+          <Pill icon="swap-vertical" label={sort === 'newest' ? 'Newest' : sort === 'best' ? 'Best' : 'Worst'} onPress={() => setSort(sort === 'newest' ? 'best' : sort === 'best' ? 'worst' : 'newest')} />
+        </ScrollView>
       </View>
-      <FlatList
-        data={shown}
+      <SectionList
+        sections={sections}
         keyExtractor={(x) => String(x.row.id)}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>{rows.length ? 'Nothing matches.' : 'No scans yet.'}</Text>}
+        stickySectionHeadersEnabled={false}
+        keyboardShouldPersistTaps="handled"
+        renderSectionHeader={({ section }) => <Text style={[type.label, styles.header]}>{section.title}</Text>}
+        ListEmptyComponent={<Empty icon="search" title="Nothing matches">Try another word or clear the filters.</Empty>}
+        ListFooterComponent={shown.length ? <Text style={[type.small, styles.footer]}>{shown.length} of {rows.length} scans · long press one to delete it</Text> : undefined}
         renderItem={({ item: x }) => (
-          <Pressable style={styles.row} onPress={() => open(x.row)} onLongPress={() => remove(x.row)} accessibilityHint="Opens the result. Long press to delete.">
-            <View style={[styles.score, { borderColor: scoreColor(x.score) }, x.incomplete && styles.greyed]}>
-              <Text style={[styles.scoreText, { color: scoreColor(x.score) }]}>{x.score ?? '?'}</Text>
-            </View>
+          <Pressable style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]} onPress={() => open(x.row)} onLongPress={() => remove(x.row)} accessibilityHint="Opens the result. Long press to delete.">
+            <View style={x.incomplete && styles.greyed}><ScoreRing score={x.score} color={scoreColor(x.score)} size={46} /></View>
             <View style={styles.rowBody}>
-              <Text style={styles.name} numberOfLines={1}>{x.alert ? '⚠ ' : ''}{x.row.name ?? x.row.ingredientsRaw.slice(0, 40)}</Text>
-              <Text style={styles.meta} numberOfLines={1}>
-                {useLabel[x.row.useType].split(' (')[0]} · {x.row.method} · {ago(x.row.timestamp)}{x.nutrition ? ` · Nutri-Score ${x.nutrition.grade}` : ''}
-              </Text>
+              <Text style={type.h} numberOfLines={1}>{x.row.name ?? x.row.ingredientsRaw.slice(0, 40)}</Text>
+              <View style={styles.meta}>
+                <Ionicons name={METHOD_ICON[x.row.method] ?? 'ellipse-outline'} size={13} color={colors.muted} />
+                <Text style={type.small} numberOfLines={1}>
+                  {[x.row.brand, useShort[x.row.useType], x.incomplete ? 'Incomplete' : null].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
             </View>
+            {x.alert && <Ionicons name="warning" size={18} color={colors.danger} accessibilityLabel="Contains something you avoid" />}
+            {x.grade && <GradeBadge grade={x.grade} />}
           </Pressable>
         )}
       />
@@ -95,20 +144,14 @@ export default function History() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.bg },
-  controls: { padding: 12, gap: 8 },
-  search: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 10, fontSize: 16, color: colors.text },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  filter: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
-  filterOn: { borderColor: colors.accent, borderWidth: 2 },
-  filterText: { color: colors.text },
-  filterTextOn: { fontWeight: '700' },
-  list: { padding: 12, gap: 8 },
-  empty: { color: colors.muted, textAlign: 'center', marginTop: 40 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 10, borderWidth: 1, borderColor: colors.line, padding: 10 },
-  score: { width: 48, height: 48, borderRadius: 24, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
-  greyed: { opacity: 0.5 },
-  scoreText: { fontSize: 18, fontWeight: '800' },
+  controls: { paddingHorizontal: space.lg, paddingTop: space.md, gap: space.sm },
+  filters: { gap: 6, alignItems: 'center', paddingVertical: 2 },
+  divider: { width: 1, height: 20, backgroundColor: colors.line, marginHorizontal: 4 },
+  list: { paddingHorizontal: space.lg, paddingBottom: 40, gap: space.sm },
+  header: { marginTop: space.md, marginBottom: 2 },
+  footer: { textAlign: 'center', marginTop: space.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, padding: space.md },
+  greyed: { opacity: 0.45 },
   rowBody: { flex: 1, gap: 2 },
-  name: { fontSize: 16, fontWeight: '600', color: colors.text },
-  meta: { color: colors.muted, fontSize: 13 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

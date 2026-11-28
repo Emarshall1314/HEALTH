@@ -44,9 +44,9 @@ export function ago(iso?: string): string | null {
 const styles = StyleSheet.create({
   meterWrap: { width: '100%', gap: 4, alignItems: 'center' },
   meter: { width: '100%', height: 6, borderRadius: 3, backgroundColor: colors.line, overflow: 'hidden' },
-  meterFill: { height: 6, backgroundColor: colors.accent },
+  meterFill: { height: 6, backgroundColor: colors.primary },
   meterText: { color: colors.muted, fontSize: 13 },
-  link: { color: colors.accent, fontSize: 13 },
+  link: { color: colors.primary, fontSize: 13 },
   section: { gap: 6 },
   h: { fontSize: 15, fontWeight: '700', color: colors.text },
 });

@@ -1,12 +1,12 @@
 // "Always alert me": sensitivities, groups, words, and single ingredients. Shown on every result, whatever the score.
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { getPrefs, ingredientStore, setAvoid, setSensitivities } from '../data/db';
 import { AVOID_TAGS, SENSITIVITIES } from '../engine/personal';
 import { bumpDataVersion } from '../state/dataVersion';
-import { Card, Pill, SectionTitle } from './kit';
+import { Card, Input, Pill, SectionTitle } from './kit';
 import { colors, radius, space, type } from './theme';
 
 export function AvoidSettings() {
@@ -42,7 +42,7 @@ export function AvoidSettings() {
         </View>
         <Text style={styles.label}>Words, e.g. an allergen (checked against the label text)</Text>
         <View style={styles.row}>
-          <TextInput style={styles.input} value={word} onChangeText={setWord} placeholder="e.g. peanut" placeholderTextColor={colors.faint} autoCapitalize="none" />
+          <Input style={styles.input} value={word} onChangeText={setWord} placeholder="e.g. peanut" autoCapitalize="none" />
           <Pressable style={styles.add} onPress={() => { const w = word.trim().toLowerCase(); if (w) { toggle(`text:${w}`); setWord(''); } }}>
             <Text style={styles.addText}>Add</Text>
           </Pressable>
@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
   label: { ...type.small, fontWeight: '600', color: colors.text, marginTop: space.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   row: { flexDirection: 'row', gap: space.sm },
-  input: { flex: 1, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, padding: 10, fontSize: 16, color: colors.text },
+  input: { flex: 1, backgroundColor: colors.bg },
   add: { backgroundColor: colors.primary, borderRadius: radius.sm, paddingHorizontal: 16, justifyContent: 'center' },
   addText: { color: '#fff', fontWeight: '600' },
 });

@@ -40,6 +40,13 @@ function addSynonym(db: AppDb, text: string, id: string, type: string) {
   if (r.changes) db.runSync('INSERT INTO synonyms_fts (text_normalized, ingredient_id) VALUES (?,?)', n, id);
 }
 
+function isRejected(db: AppDb, idn: Identity): boolean {
+  return !!db.getFirstSync(
+    "SELECT 1 FROM ingredients WHERE status = 'rejected' AND (cas_number = ? OR e_number = ? OR lower(canonical_name) = ?)",
+    idn.cas ?? '', idn.eNumber ?? '', idn.canonicalName.toLowerCase(),
+  );
+}
+
 function createFromIdentity(db: AppDb, raw: string, idn: Identity): string {
   let id = `u-${slug(idn.canonicalName)}`;
   for (let i = 2; db.getFirstSync('SELECT 1 FROM ingredients WHERE id = ?', id); i++) id = `u-${slug(idn.canonicalName)}-${i}`;
@@ -75,7 +82,7 @@ export async function assessWithCache(db: AppDb, llm: LlmConfig, req: EvidenceRe
 /** Write AI evidence onto an entry. Returns false (and changes nothing) for curated entries. */
 export function applyEvidence(db: AppDb, id: string, v: Validated, llm: LlmConfig, now: Date): boolean {
   const cur = db.getFirstSync<{ status: string }>('SELECT status FROM ingredients WHERE id = ?', id);
-  if (!cur || cur.status === 'curated') return false;
+  if (!cur || cur.status !== 'provisional') return false; // curated: never overwritten; rejected: you said don't use it
   const e = v.evidence;
   db.runSync(
     `UPDATE ingredients SET summary=?, history_of_use=?, evidence_level=?, domains=?, origin='LLM', status='provisional', assessed_at=?, rubric_version=? WHERE id=?`,
@@ -122,6 +129,11 @@ export async function resolvePending(db: AppDb, opts: { fetchImpl?: typeof fetch
     if (idn) {
       const s = store();
       const existing = (idn.cas && s.findByCas(idn.cas)) || (idn.eNumber && s.findByENumber(idn.eNumber)) || s.findExact(normalizeName(idn.canonicalName));
+      if (!existing && isRejected(db, idn)) {
+        // You marked this one "Don't use": keep it unknown rather than assessing it again under a new entry.
+        db.runSync("UPDATE unknowns SET status = 'ignored', last_attempt = ? WHERE normalized = ?", iso(now), u.normalized);
+        continue;
+      }
       if (existing) {
         addSynonym(db, u.raw_text, existing.id, 'learned'); // 'learned' synonyms survive database updates
         resolved(u, existing.id);
@@ -162,7 +174,7 @@ export async function resolvePending(db: AppDb, opts: { fetchImpl?: typeof fetch
   if (llm && !report.offline) {
     const cutoff = iso(new Date(now.getTime() - AI_REFRESH_DAYS * DAY));
     const stale = db.getAllSync<{ id: string; canonical_name: string; cas_number: string | null; e_number: string | null }>(
-      "SELECT id, canonical_name, cas_number, e_number FROM ingredients WHERE origin = 'LLM' AND status != 'curated' AND (assessed_at IS NULL OR assessed_at < ?) LIMIT 5", cutoff,
+      "SELECT id, canonical_name, cas_number, e_number FROM ingredients WHERE origin = 'LLM' AND status = 'provisional' AND (assessed_at IS NULL OR assessed_at < ?) LIMIT 5", cutoff,
     );
     for (const ing of stale) {
       try {

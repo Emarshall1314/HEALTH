@@ -25,6 +25,7 @@ export default function Scan() {
   const camera = useRef<CameraView>(null);
   const handled = useRef(false);
   const [busy, setBusy] = useState(false);
+  const [torch, setTorch] = useState(false);
 
   const typeIt = () => { resetDraft({ method: 'typed' }); router.push('/review'); };
 
@@ -72,6 +73,7 @@ export default function Scan() {
           ref={camera}
           style={StyleSheet.absoluteFill}
           facing="back"
+          enableTorch={torch}
           barcodeScannerSettings={{ barcodeTypes: [...RETAIL_TYPES] }}
           onBarcodeScanned={mode === 'barcode' ? onBarcode : undefined}
         />
@@ -100,7 +102,10 @@ export default function Scan() {
               {busy ? <ActivityIndicator color={colors.primary} /> : <View style={styles.shutterInner} />}
             </Pressable>
           )}
-          <View style={styles.side} />
+          <Pressable onPress={() => setTorch((t) => !t)} style={styles.side} accessibilityRole="switch" accessibilityState={{ checked: torch }} accessibilityLabel="Torch">
+            <Ionicons name={torch ? 'flashlight' : 'flashlight-outline'} size={22} color={torch ? colors.primary : colors.text} />
+            <Text style={type.small}>{torch ? 'Torch on' : 'Torch'}</Text>
+          </Pressable>
         </View>
       </View>
     </View>

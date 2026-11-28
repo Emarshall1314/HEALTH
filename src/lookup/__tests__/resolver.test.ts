@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { getProduct, ingredientStore, migrate, recordUnknowns } from '../../data/db';
+import { getProduct, ingredientStore, migrate, recordUnknowns, setEntryUsed } from '../../data/db';
 import { analyse } from '../../pipeline';
 import { seedCopy } from '../../test-utils/fakeExpoDb';
 import type { LlmConfig } from '../llm/types';
@@ -84,11 +84,28 @@ describe('resolver over the shipped seed', () => {
   });
 
   it('offline: stops quietly and keeps the unknown for next time', async () => {
-    recordUnknowns(db, ['benzyl salicylate xx']);
+    recordUnknowns(db, ['qzvbx quorrate']);
     const offline = (async () => { throw new Error('Network request failed'); }) as unknown as typeof fetch;
     const r = await resolvePending(db, { fetchImpl: offline, llm: null, now: new Date('2027-03-02T00:00:00Z') });
     expect(r.offline).toBe(true);
-    expect(db.getFirstSync("SELECT status FROM unknowns WHERE normalized = 'benzyl salicylate xx'")).toEqual({ status: 'pending' });
+    expect(db.getFirstSync("SELECT status FROM unknowns WHERE normalized = 'qzvbx quorrate'")).toEqual({ status: 'pending' });
     expect(getProduct(db, 'none')).toBeNull();
+  });
+
+  it("\"Don't use\" sticks: not refreshed, not re-created under a new entry, and can be undone", async () => {
+    const id = ingredientStore(db).findExact('acetaldehyde')!.id;
+    db.runSync("UPDATE ingredients SET status = 'provisional' WHERE id = ?", id);
+    setEntryUsed(db, id, false);
+    expect(ingredientStore(db).findExact('acetaldehyde')).toBeUndefined();
+
+    db.runSync("UPDATE unknowns SET status = 'pending', last_attempt = NULL WHERE normalized = 'acetaldehyde'");
+    const r = await resolvePending(db, { fetchImpl: fakeFetch, llm, now: new Date('2028-01-01T00:00:00Z') });
+    expect(r.aiRefreshed).toBe(0);
+    expect(db.getFirstSync('SELECT status FROM ingredients WHERE id = ?', id)).toEqual({ status: 'rejected' });
+    expect(db.getFirstSync("SELECT count(*) AS n FROM ingredients WHERE cas_number = '75-07-0'")).toEqual({ n: 1 });
+    expect(db.getFirstSync("SELECT status FROM unknowns WHERE normalized = 'acetaldehyde'")).toEqual({ status: 'ignored' });
+
+    setEntryUsed(db, id, true);
+    expect(ingredientStore(db).findExact('acetaldehyde')).toMatchObject({ id, status: 'provisional' });
   });
 });

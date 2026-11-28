@@ -1,6 +1,7 @@
 // The current draft, analysed with the user's settings. Shared by Result and Explain.
+import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { getDiets, getPrefs, ingredientStore } from '../data/db';
 import { dietFit, dietList } from '../engine/diet';
@@ -11,6 +12,9 @@ import { getDraft } from '../state/draft';
 
 export function useAnalysis() {
   const db = useSQLiteContext();
+  // The draft lives outside React: re-read it whenever this screen comes back into view (after editing nutrition, say).
+  const [, setFocusTick] = useState(0);
+  useFocusEffect(useCallback(() => { setFocusTick((t) => t + 1); }, []));
   const draft = getDraft();
   const dataVersion = useDataVersion();
   const prefs = useMemo(() => getPrefs(db), [db, dataVersion]); // eslint-disable-line react-hooks/exhaustive-deps

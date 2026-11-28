@@ -163,6 +163,16 @@ export function deleteScan(db: SQLiteDatabase, id: number) {
 }
 
 /** Names that matched nothing: queued for online lookup (Phase 5) and retried later. */
+/** "Don't use" an AI-assessed entry (it shows as unknown again), or use it again. Curated entries are left alone. */
+export function setEntryUsed(db: SQLiteDatabase, id: string, used: boolean) {
+  db.runSync(
+    `UPDATE ingredients SET status = ? WHERE id = ? AND status != 'curated'`,
+    used ? 'provisional' : 'rejected', id,
+  );
+  // Names that went unknown because of this can be looked at again.
+  if (used) db.runSync("UPDATE unknowns SET status = 'resolved' WHERE ingredient_id = ? OR status = 'ignored'", id);
+}
+
 export function recordUnknowns(db: SQLiteDatabase, names: string[]) {
   const now = new Date().toISOString();
   for (const n of names) {

@@ -1,7 +1,7 @@
 // Shared building blocks so every screen looks the same.
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 
 import { colors, radius, space, type } from './theme';
 
@@ -69,7 +69,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 /** A coloured ring with the number in the middle. */
 export function ScoreRing({ score, color, size = 96, label }: { score: number | null; color: string; size?: number; label?: string }) {
   return (
-    <View style={[s.ring, { width: size, height: size, borderRadius: size / 2, borderColor: color }]} accessibilityLabel={`${label ?? 'Score'} ${score ?? 'unknown'}`}>
+    <View style={[s.ring, { width: size, height: size, borderRadius: size / 2, borderColor: color, borderWidth: Math.max(3, Math.round(size * 0.075)) }]} accessibilityLabel={`${label ?? 'Score'} ${score ?? 'unknown'}`}>
       <Text style={{ fontSize: size * 0.36, fontWeight: '800', color }}>{score ?? '?'}</Text>
     </View>
   );
@@ -95,6 +95,43 @@ export function Notice({ tone, icon, children }: { tone: 'danger' | 'warn' | 'in
     <View style={[s.notice, { backgroundColor: bg }]}>
       <Ionicons name={icon ?? (tone === 'info' ? 'information-circle' : 'alert-circle')} size={18} color={c} />
       <Text style={[type.body, { color: c, flex: 1 }]}>{children}</Text>
+    </View>
+  );
+}
+
+/** Text field with the app's look. `icon` puts a leading icon inside; `onClear` adds a clear button while there is text. */
+export function Input({ icon, onClear, style, ...props }: TextInputProps & { icon?: IconName; onClear?: () => void }) {
+  if (!icon && !onClear) return <TextInput placeholderTextColor={colors.faint} {...props} style={[s.input, style]} />;
+  return (
+    <View style={[s.input, s.inputRow, style]}>
+      {icon && <Ionicons name={icon} size={18} color={colors.faint} />}
+      <TextInput placeholderTextColor={colors.faint} {...props} style={s.inputInner} />
+      {onClear && !!props.value && (
+        <Pressable onPress={onClear} hitSlop={10} accessibilityLabel="Clear">
+          <Ionicons name="close-circle" size={18} color={colors.faint} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Nutri-Score letter in its usual colour. */
+export function GradeBadge({ grade, size = 'sm' }: { grade: string; size?: 'sm' | 'md' }) {
+  const d = size === 'md' ? 30 : 22;
+  return (
+    <View style={[s.grade, { width: d, height: d, borderRadius: d / 4, backgroundColor: colors.nutri[grade] ?? colors.unknown }]} accessibilityLabel={`Nutri-Score ${grade}`}>
+      <Text style={{ color: '#fff', fontWeight: '800', fontSize: d * 0.55 }}>{grade}</Text>
+    </View>
+  );
+}
+
+/** Centred message for empty lists. */
+export function Empty({ icon, title, children }: { icon: IconName; title: string; children?: ReactNode }) {
+  return (
+    <View style={s.empty}>
+      <Ionicons name={icon} size={40} color={colors.faint} />
+      <Text style={type.h}>{title}</Text>
+      {children && <Text style={[type.small, { textAlign: 'center' }]}>{children}</Text>}
     </View>
   );
 }
@@ -128,9 +165,14 @@ const s = StyleSheet.create({
   segmentOn: { backgroundColor: colors.surface, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   segmentText: { color: colors.muted, fontWeight: '600', fontSize: 14 },
   segmentTextOn: { color: colors.text },
-  ring: { borderWidth: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  ring: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   notice: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start', padding: space.md, borderRadius: radius.md },
+  input: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 10, fontSize: 16, color: colors.text },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 0 },
+  inputInner: { flex: 1, paddingVertical: 10, fontSize: 16, color: colors.text },
+  grade: { alignItems: 'center', justifyContent: 'center' },
+  empty: { alignItems: 'center', gap: space.sm, paddingVertical: 48, paddingHorizontal: space.xl },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: { maxHeight: '80%', backgroundColor: colors.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: space.lg, paddingTop: space.sm },
   grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.line, marginBottom: space.md },

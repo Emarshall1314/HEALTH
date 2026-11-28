@@ -21,6 +21,7 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
 ## Commands
 - `npm test` (Jest, engine only) · `npm run typecheck` · `npm run lint`
 - `EXPO_OFFLINE=1 npx expo install <pkg>` when api.expo.dev is unreachable
+- APK is arm64-v8a only (app.json expo-build-properties `buildArchs`); add `x86_64` there to run on an emulator.
 - `npx expo run:android` builds and installs over USB; `npx eas-cli@latest build -p android --profile preview` builds an APK in the cloud
 - `npm run seed` / `seed:check` / `seed:bundle` / `update:keygen` / `update:make`: see tools/README.md
 
@@ -49,4 +50,7 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
 - Owner's rule of thumb: food made of things you'd cook with must score well above food made of ingredients people
   have never heard of, even harmless ones. kitchenClass() in src/engine/traits.ts (kitchen / unfamiliar / added nutrient);
   rubric.json food_quality.kitchen sets the per-ingredient penalty, per-product points and ceilings.
-- UI building blocks live in src/ui/kit.tsx and src/ui/theme.ts; use them rather than one-off styles.
+- UI building blocks live in src/ui/kit.tsx (Screen, Card, Input, Pill, Segmented, ScoreRing, GradeBadge, Empty, Notice, Sheet)
+  and src/ui/theme.ts; use them rather than one-off styles. Import Ionicons from '@expo/vector-icons/Ionicons' only
+  (the package index pulls in every icon font).
+- "Don't use" on an AI entry (setEntryUsed) sticks: it is never refreshed or re-created; "Use again" undoes it.

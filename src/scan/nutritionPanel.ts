@@ -97,3 +97,13 @@ export function parseNutritionPanel(ocrText: string): PanelResult {
   }
   return { basis, per100: per100Out, missing: FIELDS.filter((f) => per100Out[f] === undefined), notes };
 }
+
+export interface EntryUnits { servingG?: number; energy: 'kcal' | 'kJ'; salt: 'sodium' | 'salt' }
+
+/** A typed label value -> per 100 g in the engine's units (kJ, salt in g). `servingG` unset means already per 100 g. */
+export function toPer100(field: PanelField, value: number, u: EntryUnits): number {
+  let v = value * (u.servingG ? 100 / u.servingG : 1);
+  if (field === 'energy_kj' && u.energy === 'kcal') v *= 4.184;
+  if (field === 'salt' && u.salt === 'sodium') v = (v / 1000) * 2.5;
+  return v;
+}

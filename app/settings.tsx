@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { getDiets, getPrefs, getSetting, setDiets, setHomeMarket } from '../src/data/db';
 import { dietList } from '../src/engine/diet';
@@ -19,7 +19,7 @@ import { validateEvidence } from '../src/lookup/llm/validate';
 import { bumpDataVersion } from '../src/state/dataVersion';
 import { Button } from '../src/ui/Button';
 import { AvoidSettings } from '../src/ui/AvoidSettings';
-import { Card, Pill, Row, Screen, SectionTitle } from '../src/ui/kit';
+import { Card, Input, Pill, Row, Screen, SectionTitle } from '../src/ui/kit';
 import { colors, radius, space, type } from '../src/ui/theme';
 
 const MARKETS: [Market, string][] = [['CA', 'Canada'], ['US', 'United States'], ['US-CA', 'California'], ['EU', 'European Union'], ['UK', 'United Kingdom'], ['AU/NZ', 'Australia / New Zealand'], ['JP', 'Japan']];
@@ -154,15 +154,15 @@ export default function Settings() {
           </View>
           {!p.searches && <Text style={[type.small, { color: colors.warn }]}>{"This kind of service usually can't search the web, so the app gives it reference pages it looked up itself, and it may only cite those."}</Text>}
           <Text style={styles.fieldLabel}>Model</Text>
-          <TextInput style={styles.input} value={model} onChangeText={setModel} placeholder={p.modelHint} placeholderTextColor={colors.faint} autoCapitalize="none" autoCorrect={false} />
+          <Input style={styles.input} value={model} onChangeText={setModel} placeholder={p.modelHint} autoCapitalize="none" autoCorrect={false} />
           {provider === 'openai-compatible' && (
             <>
               <Text style={styles.fieldLabel}>Base URL</Text>
-              <TextInput style={styles.input} value={baseUrl} onChangeText={setBaseUrl} placeholder="e.g. https://openrouter.ai/api/v1" placeholderTextColor={colors.faint} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+              <Input style={styles.input} value={baseUrl} onChangeText={setBaseUrl} placeholder="e.g. https://openrouter.ai/api/v1" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
             </>
           )}
           <Text style={styles.fieldLabel}>API key{needsKey ? '' : ' (if your service needs one)'}</Text>
-          <TextInput style={styles.input} value={apiKey} onChangeText={setApiKey} placeholder={hasKey ? 'Saved. Type to replace it.' : 'Paste your key'} placeholderTextColor={colors.faint} autoCapitalize="none" autoCorrect={false} secureTextEntry />
+          <Input style={styles.input} value={apiKey} onChangeText={setApiKey} placeholder={hasKey ? 'Saved. Type to replace it.' : 'Paste your key'} autoCapitalize="none" autoCorrect={false} secureTextEntry />
           <Text style={type.small}>{"Kept in your phone's secure storage and sent only to the provider you chose."}</Text>
           <View style={styles.buttons}>
             <View style={{ flex: 1 }}><Button label="Save" icon="save-outline" onPress={save} /></View>
@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   fieldLabel: { ...type.small, fontWeight: '600', color: colors.text, marginTop: space.xs },
-  input: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm, padding: 10, fontSize: 16, color: colors.text },
+  input: { backgroundColor: colors.bg },
   buttons: { flexDirection: 'row', gap: space.md, marginTop: space.xs },
   status: { ...type.body, backgroundColor: colors.bg, borderRadius: radius.sm, padding: space.md },
 });
