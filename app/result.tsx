@@ -97,7 +97,7 @@ export default function Result() {
             ) : (
               <>
                 <View style={styles.emptyRing}><Ionicons name="camera-outline" size={28} color={colors.faint} /></View>
-                <Text style={[type.small, { textAlign: 'center' }]}>No nutrition data. Tap to photograph the panel</Text>
+                <Text style={[type.small, { textAlign: 'center' }]}>No nutrition data.{'\n'}Tap to photograph the panel</Text>
               </>
             )}
             {draft.novaGroup !== undefined && <Text style={styles.nova}>NOVA {draft.novaGroup} of 4</Text>}
@@ -213,7 +213,7 @@ function Confidence({ value }: { value: number }) {
 
 const styles = StyleSheet.create({
   scores: { flexDirection: 'row', gap: space.md },
-  scoreCard: { flex: 1, alignItems: 'center', gap: space.sm },
+  scoreCard: { flex: 1, minWidth: 0, alignItems: 'center', gap: space.sm, paddingHorizontal: space.md },
   band: { fontWeight: '700', fontSize: 15 },
   how: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   emptyRing: { width: 96, height: 96, borderRadius: 48, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },

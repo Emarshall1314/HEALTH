@@ -10,8 +10,8 @@ describe('pipeline', () => {
       ingredientsText: 'Sugar, palm oil, cocoa butter', useType: 'ingested', homeMarket: 'CA', today: '2026-11-27',
       nutriments: { energy_kj: 2252, sugars: 56.3, saturated_fat: 10.6, salt: 0.107, protein: 6.3 }, foodCategory: 'general',
     }, store);
-    expect(a.ingredients.score).toBeGreaterThan(80);
-    expect(a.nutrition?.grade).toBe('E');
+    expect(a.ingredients.score).toBe(49); // sugar is the main ingredient
+    expect(a.nutrition?.grade).toBe('E'); // and the nutrition score stays its own number
   });
 
   it('no nutrition for cosmetics or when there is no panel', () => {

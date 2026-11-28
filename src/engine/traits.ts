@@ -7,7 +7,7 @@ export const TRAITS = [
   'meat', 'red-meat', 'poultry', 'fish', 'seafood', 'animal-tissue', 'insect', 'dairy', 'egg', 'honey', 'maybe-animal',
   'gluten', 'maybe-gluten', 'grain', 'whole-grain', 'refined-grain', 'refined-starch', 'legume', 'soy', 'peanut', 'nut',
   'potato', 'corn', 'added-sugar', 'sweetener', 'sugar-alcohol', 'seed-oil', 'olive-oil', 'vegetable', 'fruit',
-  'alcohol', 'additive', 'upf-marker',
+  'alcohol', 'additive', 'upf-marker', 'trans-fat', 'artificial-colour',
   // Explicit statuses from the Open Food Facts taxonomy.
   'not-vegan', 'not-vegetarian',
 ] as const;
@@ -43,7 +43,10 @@ const RULES: [RegExp, Trait[]][] = [
   [/\b(sunflower|canola|rapeseed|soybean|soya|corn|cottonseed|safflower|grapeseed|rice bran|vegetable) oil\b|\bvegetable oils?\b|\bpalm (oil|olein|kernel)\b/, ['seed-oil']],
   [/\bolive oil\b/, ['olive-oil']],
   [/\b(wine|beer|rum|brandy|whisk(e)?y|vodka|liqueur|alcohol(?! denat)|ethanol)\b/, ['alcohol']],
+  [/\bpartially[- ]hydrogenated\b/, ['trans-fat', 'upf-marker']],
+  [/\b(allura red|red (no\.? ?)?(3|40)|fd&c|tartrazine|yellow (no\.? ?)?[56]|sunset yellow|brilliant blue|blue (no\.? ?)?[12]|green (no\.? ?)?3|ponceau|quinoline yellow|carmoisine|azorubine|erythrosine|e1(0[2-4]|1[0-1]|2[2-9]|3[1-3]|4[23]|5[1-5])[a-z]?)\b/, ['artificial-colour', 'upf-marker']],
   // Markers of ultra-processing (substances rarely used in home cooking).
+  [/\b(polysorbates?|sodium stearoyl lactylate|calcium stearoyl lactylate|datem|tbhq|tert-?butylhydroquinone|bht|butylated hydroxytoluene|corn syrup solids|caramel colou?r|artificial flavou?rs?|sodium (acid )?pyrophosphate|propylene glycol|cellulose gum|xanthan gum|carboxymethyl ?cellulose|silicon dioxide)\b/, ['upf-marker']],
   [/\b(maltodextrin|dextrose|glucose syrup|glucose-fructose|high fructose|invert sugar|hydrogenated|interesterified|modified (corn |food |tapioca |potato )?starch|protein isolate|hydroly[sz]ed|soy protein|whey protein|flavou?r(ing)?s?|colou?rs?|emulsifiers?|thickeners?|stabili[sz]ers?|sweeteners?|flavou?r enhancers?|glazing agents?|carrageenan|monosodium glutamate|msg|e6[2-3][0-9])\b/, ['upf-marker']],
 ];
 

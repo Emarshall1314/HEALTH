@@ -89,9 +89,9 @@ describe('scoreIngredient', () => {
     expect(s.steps.find((x) => x.kind === 'cap')?.reason).toContain('from 2027-01-15');
   });
 
-  it('Red No. 3 for a Canadian user: US phase-out is a heavy downgrade, same as a ban', () => {
+  it('Red No. 3 for a Canadian user: US phase-out is a heavy downgrade, same as a ban, and it is a synthetic dye', () => {
     const s = scoreIngredient(ing('red3'), store, ctx('ingested'));
-    expect(s.score).toBe(45);
+    expect(s.score).toBe(85 - 40 - 35);
     expect(s.severity).toBe('high');
   });
 
@@ -151,7 +151,7 @@ describe('scoreProduct', () => {
   it('banned elsewhere caps the product at 49 (titanium dioxide in food)', () => {
     const r = product('Sugar, titanium dioxide', ctx('ingested'));
     expect(r.score).toBe(49);
-    expect(r.headline).toBe('Capped by Titanium dioxide: banned in EU.');
+    expect(r.headline).toBe('Capped by Titanium dioxide: banned in EU. Also: Sugar: sugar is the main ingredient.');
   });
 
   it('a ban elsewhere does not step down for rinse-off', () => {

@@ -1,5 +1,6 @@
 // Deterministic ingredient scoring. Reads only flags, market_status and history_of_use.
 import { defaultRubric, maxSeverity, stepDown, type FlagRule, type Rubric } from './rubric';
+import { traitsOf } from './traits';
 import type {
   BannedElsewhereNote, Concern, Flag, Ingredient, IngredientScore, IngredientStore, Market,
   MarketStatus, MarketUse, Route, ScoreStep, ScoringContext, Severity, UseType,
@@ -114,6 +115,21 @@ export function scoreIngredient(
         ruleId: 'market_elsewhere', label: `${ms.status === 'banned' ? 'banned' : 'being phased out'} in ${ms.market}`,
         severity: r.severity, endpoint: r.endpoint, source_url: ms.source_url, as_of: ms.as_of,
       });
+    }
+  }
+
+  // ---- what the ingredient is (foods only): added sugar, refined starch, industrial additives, dyes, trans fat ----
+  if (ctx.useType === 'ingested') {
+    const traits = traitsOf(ingredient);
+    for (const [trait, rule] of Object.entries(rubric.food_quality.trait_penalties)) {
+      if (!traits.has(trait as never)) continue;
+      const ruleId = `quality:${trait}`;
+      pens.push({
+        kind: 'penalty', value: -rule.penalty, endpoint: rule.endpoint, reason: rule.label, ruleId,
+        ...(rule.source_url && { source_url: rule.source_url, as_of: rule.as_of }),
+        severity: rule.severity ?? 'none', blocksBonus: true,
+      });
+      concerns.push({ ruleId, label: rule.label, meaning: rule.meaning, severity: rule.severity ?? 'none', endpoint: rule.endpoint, ...(rule.source_url && { source_url: rule.source_url, as_of: rule.as_of }) });
     }
   }
 

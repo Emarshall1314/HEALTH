@@ -42,4 +42,8 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   cached 90 days (src/lookup/about.ts). Descriptive only; never affects scores.
 - Diets (rubric.json "diets", src/engine/diet.ts, traits in src/engine/traits.ts): strict diets give a yes/no with the
   offending ingredient; pattern diets a 0-100 fit. Food only.
+- Foods are also judged on what ingredients are (rubric.json "food_quality"): added sugar, refined flour/starch,
+  sweeteners, industrial additives, dyes and trans fat cost points, and product rules cap sugar-first, many-sugar,
+  ultra-processed and trans-fat foods. This changes SPEC.md's "nutrition markers: none here" at the owner's request;
+  the Nutri-Score nutrition score is still separate and never merged.
 - UI building blocks live in src/ui/kit.tsx and src/ui/theme.ts; use them rather than one-off styles.

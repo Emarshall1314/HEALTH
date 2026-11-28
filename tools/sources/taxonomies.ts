@@ -152,14 +152,19 @@ export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
   for (const tag of foodTags) {
     const e = offIng[tag];
     const num = first(e.e_number);
+    const traits = taxonomyTraits(offIng, tag);
+    // Plain foods (in the CIQUAL composition table, or a grain, vegetable, fruit, legume, nut, dairy, egg, fish or meat
+    // that isn't refined or industrial) count as traditional: eaten for centuries.
+    const plainFood = !num && (!!e.ciqual_food_code || ['grain', 'vegetable', 'fruit', 'legume', 'nut', 'dairy', 'egg', 'fish', 'meat'].some((t) => traits.includes(t)))
+      && !['upf-marker', 'refined-starch', 'trans-fat', 'sweetener'].some((t) => traits.includes(t));
     const ing = seed.add(base({
       id: tagSlug(tag), canonical_name: e.name!.en, category: cls(e.additives_classes) ?? 'food',
       ...(num && { e_number: `E${num.toUpperCase()}` }),
       domains: 'food',
       // Plain foods with a CIQUAL composition entry are treated as traditional; the drafting step refines this.
-      history_of_use: e.ciqual_food_code && !num ? 'traditional' : 'long_commercial',
-      evidence_level: e.ciqual_food_code && !num ? 'moderate' : 'none',
-      wikidata: first(e.wikidata), frequency: offCounts.get(tag) ?? 0, sourceTags: [tag], traits: taxonomyTraits(offIng, tag),
+      history_of_use: plainFood ? 'traditional' : 'long_commercial',
+      evidence_level: plainFood ? 'moderate' : 'none',
+      wikidata: first(e.wikidata), frequency: offCounts.get(tag) ?? 0, sourceTags: [tag], traits,
       undisclosed_mixture: UNDISCLOSED.has(tag) || undefined,
     }));
     for (const [lang, n] of names(e)) seed.addSynonym(n, ing.id, lang === 'en' ? 'common' : 'other-language', lang);

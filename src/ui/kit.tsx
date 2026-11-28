@@ -18,8 +18,20 @@ export function Screen({ children, padded = true }: { children: ReactNode; padde
 
 export function Card({ children, style, onPress, tone }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; tone?: 'danger' | 'warn' | 'ok' | 'primary' }) {
   const toneStyle = tone === 'danger' ? s.dangerCard : tone === 'warn' ? s.warnCard : tone === 'ok' ? s.okCard : tone === 'primary' ? s.primaryCard : null;
-  const body = <View style={[s.card, toneStyle, style]}>{children}</View>;
-  return onPress ? <Pressable onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.7 }}>{body}</Pressable> : body;
+  if (!onPress) return <View style={[s.card, toneStyle, style]}>{children}</View>;
+  // Layout (flex, width, margins) belongs on the touchable wrapper, or cards in a row overflow the screen.
+  const flat = StyleSheet.flatten(style) ?? {};
+  const outer: ViewStyle = {};
+  const inner: ViewStyle = {};
+  for (const [k, v] of Object.entries(flat)) {
+    if (/^(flex|flexGrow|flexShrink|flexBasis|width|minWidth|maxWidth|alignSelf|margin.*|opacity)$/.test(k)) (outer as Record<string, unknown>)[k] = v;
+    else (inner as Record<string, unknown>)[k] = v;
+  }
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [outer, pressed && { opacity: 0.7 }]}>
+      <View style={[s.card, toneStyle, inner, { flexGrow: 1 }]}>{children}</View>
+    </Pressable>
+  );
 }
 
 export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {

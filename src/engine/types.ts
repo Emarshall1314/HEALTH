@@ -192,7 +192,8 @@ export interface ProductScore {
   confidence: number;
   matchedShare: number;
   incomplete: boolean;
-  cap?: { value: number; ingredient: string; severity: Severity; reasons: string[] };
+  /** The lowest ceiling that applied; `also` lists other ceilings that were reached. */
+  cap?: { value: number; ingredient: string; severity: Severity; reasons: string[]; also?: string[] };
   headline: string;
   topConcerns: { ingredient: string; concern: Concern }[];
   items: ProductItemResult[];

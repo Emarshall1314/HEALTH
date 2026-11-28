@@ -150,7 +150,8 @@ export function parse(labelText: string): ParseResult {
     const named = /^([a-z][a-z &'-]{2,30}):\s*(.+)$/.exec(sentence);
     if (named && !/^contains?\b/.test(named[1]) && named[2].includes(',')) {
       kept.push(`${named[1]} (${named[2]})`);
-    } else if (i === 0) {
+    } else if (i === 0 || MINOR_MARKERS.some((re) => { re.lastIndex = 0; return re.test(sentence); })) {
+      // The first sentence, or a "Contains 2% or less of: ..." continuation, is part of the list.
       kept.push(sentence);
     } else {
       notes.push(sentence);

@@ -91,6 +91,13 @@ describe('parse', () => {
     expect(r.notes).toEqual(['milk chocolate contains cocoa solids 30% minimum']);
   });
 
+  it('a "Contains 2% or less of" sentence after a full stop is still part of the list', () => {
+    const r = parse('Sugar, cocoa butter, modified corn starch. Contains 2% or less of: soy lecithin, Red 40, TBHQ (preservative).');
+    expect(r.items.map((i) => [i.name, !!i.minor])).toEqual([
+      ['sugar', false], ['cocoa butter', false], ['modified corn starch', false], ['soy lecithin', true], ['red 40', true], ['tbhq', true],
+    ]);
+  });
+
   it('"Name: list. Name: list" sections become parents', () => {
     const r = parse('Noodles: wheat flour, palm oil. Seasoning: salt, sugar.');
     expect(r.items.map((i) => [i.name, i.children.map((c) => c.name)])).toEqual([

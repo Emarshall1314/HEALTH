@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "All scoring numbers live here. Changing this file and bumping version re-scores everything.",
   "bands": [
     {
@@ -914,5 +914,79 @@
         "use_nova": true
       }
     ]
+  },
+  "food_quality": {
+    "_note": "Foods only (route oral). What an ingredient is, not just hazard listings: added sugars, refined flour and starch, sweeteners, industrial additives and dyes cost points; one ingredient takes only its largest penalty per endpoint. Product rules cap the whole product. Traits: src/engine/traits.ts.",
+    "trait_penalties": {
+      "added-sugar": {
+        "penalty": 40,
+        "endpoint": "processing",
+        "label": "added sugar"
+      },
+      "refined-starch": {
+        "penalty": 25,
+        "endpoint": "processing",
+        "label": "refined starch"
+      },
+      "refined-grain": {
+        "penalty": 20,
+        "endpoint": "processing",
+        "label": "refined flour"
+      },
+      "sweetener": {
+        "penalty": 25,
+        "endpoint": "processing",
+        "label": "non-sugar sweetener"
+      },
+      "upf-marker": {
+        "penalty": 25,
+        "endpoint": "processing",
+        "label": "industrial additive (ultra-processing marker)"
+      },
+      "artificial-colour": {
+        "penalty": 35,
+        "endpoint": "processing",
+        "severity": "low",
+        "label": "synthetic food dye",
+        "meaning": "EU law requires a warning that these dyes may affect activity and attention in children.",
+        "source_url": "https://eur-lex.europa.eu/eli/reg/2008/1333/oj",
+        "as_of": "2026-11-28"
+      },
+      "trans-fat": {
+        "penalty": 80,
+        "endpoint": "trans fat",
+        "severity": "critical",
+        "label": "partially hydrogenated oil (trans fat)",
+        "meaning": "The main source of industrial trans fat, which raises heart-disease risk. Banned in foods in Canada (2018) and the US.",
+        "source_url": "https://www.fda.gov/food/food-additives-petitions/trans-fat",
+        "as_of": "2026-11-28"
+      }
+    },
+    "product_rules": {
+      "sugar_first": {
+        "cap": 49,
+        "label": "sugar is the main ingredient"
+      },
+      "many_sugars": {
+        "min_count": 3,
+        "cap": 49,
+        "label": "{n} different added sugars"
+      },
+      "ultra_processed": [
+        {
+          "min_count": 6,
+          "cap": 49
+        },
+        {
+          "min_count": 3,
+          "cap": 59
+        }
+      ],
+      "ultra_processed_label": "{n} ultra-processing markers (industrial additives, dyes, refined starches)",
+      "trans_fat": {
+        "cap": 39,
+        "label": "contains partially hydrogenated oil (trans fat)"
+      }
+    }
   }
 }

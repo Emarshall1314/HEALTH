@@ -32,6 +32,16 @@ export interface Rubric {
     /** Scheduled bans are treated exactly like bans in force, in every market. */
     phase_out_counts_as_ban: boolean;
   };
+  food_quality: {
+    trait_penalties: Record<string, { penalty: number; endpoint: string; label: string; severity?: Severity; meaning?: string; source_url?: string; as_of?: string }>;
+    product_rules: {
+      sugar_first: { cap: number; label: string };
+      many_sugars: { min_count: number; cap: number; label: string };
+      ultra_processed: { min_count: number; cap: number }[];
+      ultra_processed_label: string;
+      trans_fat: { cap: number; label: string };
+    };
+  };
   severity_order: Severity[];
   severity_caps: Partial<Record<Severity, number>>;
   rinse_off: { topical_penalty_multiplier: number; severity_steps_down: number };
