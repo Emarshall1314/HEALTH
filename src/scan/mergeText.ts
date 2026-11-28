@@ -55,10 +55,12 @@ function wordClose(a: string, b: string): boolean {
   return s.length >= 6 && editDistance(a, b, 2) <= 2;
 }
 
-/** How complete a reading looks: longer is better, fragments ("&", ":", one- or two-letter bits) count against it. */
+/** How complete a reading looks: longer is better; fragments ("&", ":", one- or two-letter bits) and run-ons count against it. */
 function quality(s: string): number {
-  const junk = (s.match(/[&:.]/g)?.length ?? 0) + norm(s).split(' ').filter((w) => w.length <= 2).length;
-  return norm(s).length - 8 * junk;
+  const words = norm(s).split(' ');
+  const junk = (s.match(/[&:.]/g)?.length ?? 0) + words.filter((w) => w.length <= 2).length;
+  // Ingredient names rarely run past five words: a longer reading is usually several fused at a clipped line end.
+  return norm(s).length - 8 * junk - 12 * Math.max(0, words.length - 5);
 }
 
 /** The better of two readings of one ingredient: the one the database knows, else the more complete one. */

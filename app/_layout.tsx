@@ -84,6 +84,7 @@ export default function RootLayout() {
         <Stack.Screen name="lookup" options={{ title: '' }} />
         <Stack.Screen name="search" options={{ title: 'Search by name' }} />
         <Stack.Screen name="crop" options={{ title: 'Adjust the box' }} />
+        <Stack.Screen name="burst" options={{ title: 'Reading your photos', headerBackVisible: false, gestureEnabled: false }} />
         <Stack.Screen name="review" options={{ title: 'Check the ingredients' }} />
         <Stack.Screen name="nutrition" options={{ title: 'Nutrition panel' }} />
         <Stack.Screen name="result" options={{ title: '' }} />

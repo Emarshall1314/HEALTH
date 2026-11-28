@@ -85,5 +85,7 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   stray full stop stays in the list (parse.listLike), and a word clipped at the edge gets a suggestion to confirm
   (match.edgeClipGuess), never a silent match. "Add a photo of the other side" (review screen -> /camera?append=1 ->
   crop) joins the new reading to the current text with src/scan/mergeText.ts (items lined up, complete reading kept).
+  Holding the shutter in label mode takes a burst (src/ui/Camera.tsx, a still every 700 ms, max 8) that app/burst.tsx
+  reads, finds the list in (no crop) and joins in order (src/scan/burst.ts); one photo goes to the normal crop.
 - Screen-level crashes show app/_layout.tsx ErrorBoundary (message + stack) instead of closing the app.
 - "Don't use" on an AI entry (setEntryUsed) sticks: it is never refreshed or re-created; "Use again" undoes it.

@@ -17,9 +17,12 @@ type Mode = CameraMode;
 /** Fractions of the phone's maximum zoom. */
 const ZOOMS: [number, string][] = [[0, '1×'], [0.1, '+'], [0.25, '++']];
 
+const BURST_GAP_MS = 700;
+const BURST_MAX = 8;
+
 const HINT: Record<Mode, string> = {
   barcode: 'Point at the barcode',
-  label: 'Photograph the ingredient list (on makeup it may be on the box or base). Flat and well lit works best',
+  label: 'Tap to photograph the ingredient list. Rounded bottle? Hold the button and turn it slowly',
   nutrition: 'Photograph the nutrition table',
 };
 
@@ -49,6 +52,41 @@ export function Camera({ initialMode = 'barcode', step = false, append = false }
     router.push({ pathname: '/lookup', params: { code } });
     setTimeout(() => { handled.current = false; }, 1500);
   }, []);
+
+  // Hold the shutter (label photos): a still about every BURST_GAP_MS while you turn a rounded bottle, up to BURST_MAX.
+  const bursting = useRef(false);
+  const wake = useRef<(() => void) | null>(null); // ends the wait between photos as soon as you let go
+  const [burstCount, setBurstCount] = useState(0);
+  const startBurst = async () => {
+    if (!camera.current || busy || mode !== 'label') return;
+    bursting.current = true;
+    setBusy(true);
+    const shots: { uri: string; w: number; h: number }[] = [];
+    try {
+      while (bursting.current && shots.length < BURST_MAX && camera.current) {
+        const t0 = Date.now();
+        const pic = await camera.current.takePictureAsync({ quality: 0.85 });
+        if (pic) { shots.push({ uri: pic.uri, w: pic.width, h: pic.height }); setBurstCount(shots.length); }
+        const wait = BURST_GAP_MS - (Date.now() - t0);
+        if (wait > 0 && bursting.current) {
+          await new Promise<void>((res) => { const t = setTimeout(res, wait); wake.current = () => { clearTimeout(t); res(); }; });
+          wake.current = null;
+        }
+      }
+    } finally {
+      bursting.current = false;
+      setBurstCount(0);
+      setBusy(false);
+    }
+    if (!shots.length) return;
+    if (!step) resetDraft({ method: 'label photo' });
+    if (shots.length === 1) {
+      router.push({ pathname: '/crop', params: { uri: shots[0].uri, w: String(shots[0].w), h: String(shots[0].h), purpose: 'label', ...(append && { append: '1' }) } });
+    } else {
+      router.push({ pathname: '/burst', params: { shots: JSON.stringify(shots), ...(append && { append: '1' }) } });
+    }
+  };
+  const stopBurst = () => { bursting.current = false; wake.current?.(); };
 
   const takePhoto = async () => {
     if (!camera.current || busy) return;
@@ -99,7 +137,10 @@ export function Camera({ initialMode = 'barcode', step = false, append = false }
           ))}
         </View>
         <View style={styles.hint} pointerEvents="none">
-          <Text style={styles.hintText}>{append ? 'Turn the bottle and photograph the rest of the list' : HINT[mode]}</Text>
+          <Text style={styles.hintText}>
+            {burstCount > 0 ? `${burstCount} photo${burstCount === 1 ? '' : 's'}. Keep turning slowly; let go when you've gone round`
+              : append ? 'Turn the bottle and photograph the rest of the list' : HINT[mode]}
+          </Text>
         </View>
       </View>
 
@@ -118,8 +159,17 @@ export function Camera({ initialMode = 'barcode', step = false, append = false }
           {mode === 'barcode' ? (
             <View style={styles.shutterPlaceholder}><Ionicons name="scan-outline" size={30} color={colors.faint} /></View>
           ) : (
-            <Pressable onPress={takePhoto} style={styles.shutter} accessibilityRole="button" accessibilityLabel="Take photo">
-              {busy ? <ActivityIndicator color={colors.primary} /> : <View style={styles.shutterInner} />}
+            <Pressable
+              onPress={takePhoto}
+              onLongPress={mode === 'label' ? () => { void startBurst(); } : undefined}
+              onPressOut={stopBurst}
+              delayLongPress={350}
+              style={[styles.shutter, burstCount > 0 && styles.shutterBurst]}
+              accessibilityRole="button"
+              accessibilityLabel="Take photo"
+              accessibilityHint={mode === 'label' ? 'Hold to take several photos while you turn a rounded bottle' : undefined}
+            >
+              {burstCount > 0 ? <Text style={styles.burstCount}>{burstCount}</Text> : busy ? <ActivityIndicator color={colors.primary} /> : <View style={styles.shutterInner} />}
             </Pressable>
           )}
           <Pressable onPress={() => setTorch((t) => !t)} style={styles.side} accessibilityRole="switch" accessibilityState={{ checked: torch }} accessibilityLabel="Torch">
@@ -147,6 +197,8 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   side: { width: 72, alignItems: 'center', gap: 2 },
   shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  shutterBurst: { borderColor: colors.danger },
+  burstCount: { fontSize: 24, fontWeight: '800', color: colors.danger },
   shutterInner: { width: 58, height: 58, borderRadius: 29, backgroundColor: colors.primary },
   shutterPlaceholder: { width: 76, height: 76, alignItems: 'center', justifyContent: 'center' },
 });

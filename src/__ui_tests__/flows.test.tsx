@@ -408,3 +408,42 @@ describe('rounded bottle: two photos joined', () => {
     expect(alerts()).toEqual([]);
   });
 });
+
+describe('hold-to-burst', () => {
+  const reading = (lines: string[]) => {
+    const ls = lines.map((text, k) => ({ text, frame: { left: 100, top: 300 + k * 45, right: 900, bottom: 340 + k * 45 } }));
+    return { text: lines.join('\n'), blocks: [{ text: lines.join('\n'), frame: { left: 100, top: 300, right: 900, bottom: 340 + lines.length * 45 }, lines: ls }] };
+  };
+
+  it('a burst of photos is read, joined and opened on the check screen', async () => {
+    const ocr = jest.requireMock('@infinitered/react-native-mlkit-text-recognition').recognizeText as jest.Mock;
+    ocr.mockResolvedValueOnce(reading(['Ingredients: Aqua, Glycerin, Cetearyl', 'Alcohol, Caprylic/Capric Trigly', 'Tocopherol, Parfum, Lin']))
+      .mockResolvedValueOnce(reading(['Glycerin, Cetearyl Alcohol,', 'Caprylic/Capric Triglyceride, Tocopherol,', 'Parfum, Linalool, Limonene.']))
+      .mockResolvedValueOnce(reading(['Made in the Netherlands']));
+    const shots = JSON.stringify([1, 2, 3].map((k) => ({ uri: `file:///b${k}.jpg`, w: 1000, h: 1400 })));
+    const r = await start(`/burst?shots=${encodeURIComponent(shots)}`);
+    await waitFor(() => expect(r.getPathname()).toBe('/review'), { timeout: 10000 });
+    expect(await screen.findByText('Read from your 2 photos')).toBeTruthy(); // the third had no list
+    const text = screen.getByPlaceholderText(/Paste or type the ingredient list/).props.value as string;
+    for (const want of ['Aqua', 'Caprylic/Capric Triglyceride', 'Linalool', 'Limonene']) expect(text).toContain(want);
+  });
+
+  it('no list in any photo: says so, with a way back', async () => {
+    const ocr = jest.requireMock('@infinitered/react-native-mlkit-text-recognition').recognizeText as jest.Mock;
+    ocr.mockResolvedValue(reading(['Made in the Netherlands']));
+    const shots = JSON.stringify([{ uri: 'file:///x.jpg', w: 1000, h: 1400 }, { uri: 'file:///y.jpg', w: 1000, h: 1400 }]);
+    await start(`/burst?shots=${encodeURIComponent(shots)}`);
+    expect(await screen.findByText('No ingredient list in these photos', {}, { timeout: 10000 })).toBeTruthy();
+    expect(screen.getByText('Use the first photo and crop it')).toBeTruthy();
+  });
+
+  it('holding the shutter and letting go straight away (one photo) goes to the usual crop step', async () => {
+    const r = await start();
+    await press('Label photo');
+    const shutter = screen.getByLabelText('Take photo');
+    await fireEvent(shutter, 'longPress'); // starts the burst in the background
+    await waitFor(() => expect(screen.getByText(/^1 photo\. Keep turning slowly/)).toBeTruthy());
+    await fireEvent(shutter, 'pressOut');
+    await waitFor(() => expect(r.getPathname()).toBe('/crop'), { timeout: 10000 });
+  });
+});

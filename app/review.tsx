@@ -92,7 +92,7 @@ export default function Review() {
           <Button label="Add a photo of the other side" kind="secondary" icon="camera-outline" onPress={addPhoto} />
         )}
         {draft.method === 'label photo' && (draft.photos ?? 1) === 1 && (
-          <Text style={type.small}>Rounded bottle or tube? The edges of each line get lost. Turn it and add a second photo; the two readings are joined.</Text>
+          <Text style={type.small}>Rounded bottle or tube? The edges of each line get lost. Turn it and add a second photo (or hold the camera button and turn it slowly); the readings are joined.</Text>
         )}
       </View>
 
