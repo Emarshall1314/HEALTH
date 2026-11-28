@@ -117,6 +117,8 @@ export function scoreProduct(
     const cq = rubric.cosmetic_quality;
     const points = Math.min(cq.max_points, cq.points_per_class * cosmetic.classed.length) * (ctx.useType === 'rinse-off' ? rubric.rinse_off.topical_penalty_multiplier : 1);
     if (score !== null && points) score = Math.max(0, score - points);
+    const ou = rubric.market_rules.other_use;
+    if (score !== null && ou && cosmetic.bannedOtherUse.length) score = Math.max(0, score - Math.min(ou.max_points, ou.product_points * cosmetic.bannedOtherUse.length));
   }
   // Ceilings: from the most serious ingredient flag, and (foods) from what the product is made of.
   const caps: NonNullable<ProductScore['cap']>[] = [];
@@ -171,6 +173,7 @@ export function scoreProduct(
   else if (cap) headline = `${cap.ingredient === PRODUCT ? 'Capped' : `Capped by ${cap.ingredient}`}: ${cap.reasons.join(', ')}.${cap.also?.length ? ` Also: ${cap.also.join('; ')}.` : ''}`;
   else if (issues.length) headline = `Why it's low: ${issues.join('; ')}.`;
   else if (topConcerns.length) headline = `Main concern: ${topConcerns[0].ingredient} (${topConcerns[0].concern.label}).`;
+  else if (cosmetic?.bannedOtherUse.length) headline = `Banned for another use: ${cosmetic.bannedOtherUse.join(', ')}. A small deduction; see the notes below.`;
   else headline = notes.length ? 'No flagged ingredients for this kind of product. See the notes on bans for other uses or countries.' : 'No flagged ingredients.';
   if (incomplete && rounded !== null) headline = `Incomplete: ${Math.round(matchedShare * 100)}% of ingredients recognised. ${headline}`;
 
@@ -200,7 +203,7 @@ const PRODUCT = 'This product';
 
 /** Personal care: who is a fragrance allergen, an undisclosed fragrance, in a group with known drawbacks, or restricted at home. */
 function cosmeticSummary(leaves: ProductItemResult[], rubric: Rubric): NonNullable<ProductScore['cosmetic']> {
-  const out: NonNullable<ProductScore['cosmetic']> = { allergens: [], fragrance: [], classed: [], formaldehyde: [], homeRestricted: [] };
+  const out: NonNullable<ProductScore['cosmetic']> = { allergens: [], fragrance: [], classed: [], formaldehyde: [], homeRestricted: [], bannedOtherUse: [] };
   for (const [pos, l] of leaves.entries()) {
     const name = l.score?.name ?? l.match.item.name;
     const concerns = l.score?.concerns ?? [];
@@ -209,6 +212,7 @@ function cosmeticSummary(leaves: ProductItemResult[], rubric: Rubric): NonNullab
     const classes = l.match.ingredient ? cosmeticClasses(l.match.ingredient) : cosmeticClassesFromName(l.match.item.name);
     if (classes.length) out.classed.push(name);
     if (classes.includes('formaldehyde-releaser')) out.formaldehyde.push(name);
+    if (concerns.some((c) => c.ruleId === 'market_other_use')) out.bannedOtherUse.push(name);
     // "High in the list": the top third, and never below the rubric's position.
     const high = pos < Math.min(rubric.cosmetic_quality.home_restricted_max_position, Math.ceil(leaves.length / 3));
     if (high && concerns.some((c) => c.ruleId === 'home_restricted')) out.homeRestricted.push(name);

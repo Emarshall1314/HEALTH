@@ -102,6 +102,17 @@ export function scoreIngredient(
   const homeAllowsOrSilent = !markets.some(
     (m) => isHomeMarket(m.market, ctx.homeMarket) && coversUse(m.use, productUse) && m.status !== 'allowed',
   );
+  // Banned for another use (food, or leave-on for a rinse-off product): a fixed, modest penalty, once.
+  const ou = rubric.market_rules.other_use;
+  const otherUse = ou && markets.find((m) => !coversUse(m.use, productUse) && (ou.counts_for[productUse as 'food' | 'leave-on' | 'rinse-off'] ?? []).includes(m.use) && rubric.market_rules.elsewhere.statuses.includes(m.status));
+  if (otherUse) {
+    const what = `${otherUse.status === 'banned' ? 'banned' : 'being phased out'} in ${marketName(otherUse.market)} for ${describeUse(otherUse.use)}`;
+    pens.push({
+      kind: 'penalty', value: -ou.penalty, endpoint: ou.endpoint, reason: `${what[0].toUpperCase()}${what.slice(1)} (not this kind of product)`,
+      source_url: otherUse.source_url, as_of: otherUse.as_of, ruleId: 'market_other_use', severity: 'none', blocksBonus: true,
+    });
+    concerns.push({ ruleId: 'market_other_use', label: what, severity: 'none', endpoint: ou.endpoint, source_url: otherUse.source_url, as_of: otherUse.as_of });
+  }
   for (const ms of markets) {
     if (!coversUse(ms.use, productUse)) continue;
     if (isHomeMarket(ms.market, ctx.homeMarket)) {

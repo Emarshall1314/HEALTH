@@ -29,6 +29,8 @@ export interface Rubric {
   market_rules: {
     home_ban: { endpoint: string; score_cap: number; severity: Severity; label: string };
     elsewhere: { endpoint: string; penalty: number; severity: Severity; statuses: string[]; label: string };
+    /** Banned for a different use than this product's (titanium dioxide in EU food, on a soap). */
+    other_use: { endpoint: string; penalty: number; product_points: number; max_points: number; counts_for: Partial<Record<'food' | 'leave-on' | 'rinse-off', string[]>>; label: string };
     /** Scheduled bans are treated exactly like bans in force, in every market. */
     phase_out_counts_as_ban: boolean;
   };

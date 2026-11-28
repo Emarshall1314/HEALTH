@@ -138,13 +138,14 @@ export default function Result() {
       )}
 
       {/* Personal care: what the product is made of, beyond hazard listings */}
-      {s.cosmetic && (s.cosmetic.allergens.length + s.cosmetic.fragrance.length + s.cosmetic.classed.length > 0) && (
+      {s.cosmetic && (s.cosmetic.allergens.length + s.cosmetic.fragrance.length + s.cosmetic.classed.length + s.cosmetic.bannedOtherUse.length > 0) && (
         <View style={styles.kitchenRow}>
           <Ionicons name="flask-outline" size={18} color={colors.warn} />
           <View style={{ flex: 1, gap: 4 }}>
             {s.cosmetic.allergens.length > 0 && <Text style={[type.small, { color: colors.text }]}>{`${s.cosmetic.allergens.length} fragrance allergen${s.cosmetic.allergens.length === 1 ? '' : 's'} (EU-labelled): ${s.cosmetic.allergens.join(', ')}.`}</Text>}
             {s.cosmetic.fragrance.length > 0 && <Text style={[type.small, { color: colors.text }]}>Undisclosed fragrance: the label doesn&apos;t say what&apos;s in it.</Text>}
             {s.cosmetic.classed.length > 0 && <Text style={[type.small, { color: colors.text }]}>{`Ingredients with known drawbacks: ${s.cosmetic.classed.join(', ')}.`}</Text>}
+            {s.cosmetic.bannedOtherUse.length > 0 && <Text style={[type.small, { color: colors.text }]}>{`Banned for another use (see the notes below): ${s.cosmetic.bannedOtherUse.join(', ')}. Counts against the score a little.`}</Text>}
             <Text style={type.small}>Tap an ingredient to see why.</Text>
           </View>
         </View>

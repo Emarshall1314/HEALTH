@@ -21,8 +21,9 @@ describe('scoreIngredient', () => {
 
   it('route rule: titanium dioxide IARC 2B (inhalation) does not hit a lotion', () => {
     const s = scoreIngredient(ing('titanium_dioxide'), store, ctx('leave-on'));
-    expect(s.score).toBe(85);
-    expect(s.concerns).toEqual([]);
+    // No cancer penalty (that listing is for inhaled dust); only the small "banned in EU food" deduction.
+    expect(s.score).toBe(85 - 10);
+    expect(s.concerns.map((c) => c.ruleId)).toEqual(['market_other_use']);
   });
 
   it('titanium dioxide in food: EU ban is a heavy downgrade (-40, high) for a Canadian user', () => {
@@ -60,8 +61,9 @@ describe('scoreIngredient', () => {
   it('MIT rinse-off: severity steps down one tier, allergen penalty not halved', () => {
     const s = scoreIngredient(ing('mit'), store, ctx('rinse-off'));
     expect(s.severity).toBe('moderate');
-    // EU rinse-off status is "restricted", not banned: no market penalty for this use
-    expect(s.score).toBe(85 - 15);
+    // EU rinse-off status is "restricted", not banned: no ban penalty for this use; allergen 15, and 10 because
+    // it is banned in leave-on products (a different use of the same skin route).
+    expect(s.score).toBe(85 - 15 - 10);
   });
 
   it('rinse-off halves non-allergen topical penalties', () => {

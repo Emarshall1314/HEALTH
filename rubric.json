@@ -1,5 +1,5 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "All scoring numbers live here. Changing this file and bumping version re-scores everything.",
   "bands": [
     {
@@ -195,6 +195,23 @@
         "phasing out"
       ],
       "label": "banned in another major market"
+    },
+    "other_use": {
+      "_note": "Banned (or being phased out), here or elsewhere, for a use other than this product's. Counts one way only: food bans count against personal care, leave-on bans against rinse-off. Cosmetic bans don't count against food (they're about skin exposure).",
+      "endpoint": "regulatory other use",
+      "penalty": 10,
+      "product_points": 3,
+      "max_points": 9,
+      "counts_for": {
+        "leave-on": [
+          "food"
+        ],
+        "rinse-off": [
+          "food",
+          "leave-on"
+        ]
+      },
+      "label": "banned for another use"
     },
     "phase_out_counts_as_ban": true
   },

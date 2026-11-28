@@ -75,6 +75,8 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   synthetic-polymer and quat ingredients cost points and cap by count, formaldehyde releasers cap at 59, and an ingredient
   restricted at home caps at 79 when it's high in the list. Names work for unrecognised ingredients. Personal-care results
   show INCI names (displayNameFor).
+- An ingredient banned (or being phased out) for another use costs a little (rubric market_rules.other_use): food bans
+  count against personal care, leave-on bans against rinse-off; cosmetic bans never count against food.
 - Crowd lists with a missing comma are split when the parts are known (match.splitRunTogether); a name shared by two
   entries goes to the one with that canonical/INCI name; lone "or/ou/et/y" are dropped. Health Canada purity specs
   (glycerin DEG, butane butadiene) aren't restrictions; an EU rinse-off-only entry is a leave-on ban only when no other

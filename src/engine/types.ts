@@ -214,5 +214,5 @@ export interface ProductScore {
   kitchen?: { kitchen: string[]; unfamiliar: string[]; nutrients: string[]; unknown: string[] };
   /** Personal care: fragrance allergens, undisclosed fragrance, ingredients in groups with known drawbacks, formaldehyde
    * releasers, and ingredients restricted where you live for this kind of product. */
-  cosmetic?: { allergens: string[]; fragrance: string[]; classed: string[]; formaldehyde: string[]; homeRestricted: string[] };
+  cosmetic?: { allergens: string[]; fragrance: string[]; classed: string[]; formaldehyde: string[]; homeRestricted: string[]; bannedOtherUse: string[] };
 }

@@ -167,3 +167,23 @@ describe('Dove Sensitive Skin bar, Canada (0011111018808), exactly as in Open Be
     expect(names.some((n) => /soy.*oil/.test(n))).toBe(true);
   });
 });
+
+describe('banned for another use', () => {
+  const db = seedCopy();
+  beforeAll(async () => { await migrate(db); });
+  const s = (t: string, useType: 'ingested' | 'leave-on' | 'rinse-off') => analyse({ ingredientsText: t, useType, homeMarket: 'CA', today: '2026-11-28' }, ingredientStore(db)).ingredients;
+  it('titanium dioxide (banned in EU food) costs a soap a few points, and the headline says why', () => {
+    const withTi = s('Sodium Lauroyl Isethionate, Stearic Acid, Water, Glycerin, Sodium Chloride, Titanium Dioxide', 'rinse-off');
+    const without = s('Sodium Lauroyl Isethionate, Stearic Acid, Water, Glycerin, Sodium Chloride', 'rinse-off');
+    expect(withTi.cosmetic!.bannedOtherUse).toEqual(['Titanium Dioxide']);
+    expect(without.score! - withTi.score!).toBeGreaterThanOrEqual(3);
+    expect(withTi.headline).toMatch(/^Banned for another use: Titanium Dioxide/);
+  });
+  it('a leave-on ban counts against a rinse-off product', () => {
+    expect(s('Water, Sodium Laureth Sulfate, Methylisothiazolinone', 'rinse-off').cosmetic!.bannedOtherUse).toEqual(['Methylisothiazolinone']);
+  });
+  it('a cosmetics ban does not count against food (iodine in iodised salt)', () => {
+    const r = s('Salt, potassium iodide', 'ingested');
+    expect(r.items.flatMap((i) => i.score?.concerns ?? []).some((c) => c.ruleId === 'market_other_use')).toBe(false);
+  });
+});

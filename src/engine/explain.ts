@@ -49,6 +49,7 @@ export function explainProduct(s: ProductScore, rubric: Rubric = defaultRubric):
         c.fragrance.length ? 'Undisclosed fragrance: its contents are unknown, and fragrance is the most common cause of cosmetic allergy.' : '',
         c.classed.length ? `Ingredients with known drawbacks (PEG/ethoxylated, petroleum, silicone, synthetic polymer, quaternary ammonium, formaldehyde releaser): ${c.classed.join(', ')}. Each costs ${cq.points_per_class} points (up to ${cq.max_points}), and the ceiling drops as their number grows.` : '',
         c.homeRestricted.length ? `Restricted where you live and high in the list: ${c.homeRestricted.join(', ')}.` : '',
+        c.bannedOtherUse.length ? `Banned for another use (food, or leave-on products): ${c.bannedOtherUse.join(', ')}. ${rubric.market_rules.other_use.penalty} points off the ingredient and ${rubric.market_rules.other_use.product_points} off the product for each (up to ${rubric.market_rules.other_use.max_points}).` : '',
       ].filter(Boolean).join(' '),
     });
   }
