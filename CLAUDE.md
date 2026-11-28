@@ -66,9 +66,18 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   "may contain" stays cross-contact. One-ingredient-per-line lists are split on line breaks (parse.linesToCommas).
 - Built-in summaries and evidence levels come from public data at build time, no AI (tools/sources/evidence.ts): each
   evidence level rests on a listed review/listing stored in ingredients.evidence_basis (JSON [{text,url}]), shown on the
-  ingredient screen. Run seeds with `npm run seed -- --food 1500 --beauty 1300` (the shipped size). Hazard-list matching
+  ingredient screen. Run seeds with `npm run seed -- --food 1500 --beauty 1500` (the shipped size). Hazard-list matching
   rules learned the hard way: FDA 'delisted' colours are not bans; EU Annex II 'if it contains…' rows are conditional;
   '(nano)' rows match nothing (nano shares the CAS); a list row with many CAS numbers needs a shared word to match;
   Prop 65 rows marked delisted are skipped; PubChem name->CAS only when the name is one of the top 5 synonyms.
+- Personal care is judged on what ingredients are too (rubric.json "cosmetic_quality", src/engine/cosmetic.ts): fragrance
+  allergens are counted into ceilings, undisclosed fragrance caps leave-on products, PEG/ethoxylated, petroleum, silicone,
+  synthetic-polymer and quat ingredients cost points and cap by count, formaldehyde releasers cap at 59, and an ingredient
+  restricted at home caps at 79 when it's high in the list. Names work for unrecognised ingredients. Personal-care results
+  show INCI names (displayNameFor).
+- Crowd lists with a missing comma are split when the parts are known (match.splitRunTogether); a name shared by two
+  entries goes to the one with that canonical/INCI name; lone "or/ou/et/y" are dropped. Health Canada purity specs
+  (glycerin DEG, butane butadiene) aren't restrictions; an EU rinse-off-only entry is a leave-on ban only when no other
+  entry allows leave-on (scope can be in the max-concentration column).
 - Screen-level crashes show app/_layout.tsx ErrorBoundary (message + stack) instead of closing the app.
 - "Don't use" on an AI entry (setEntryUsed) sticks: it is never refreshed or re-created; "Use again" undoes it.

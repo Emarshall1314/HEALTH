@@ -111,6 +111,10 @@ function annexIds(seed: Seed, r: AnnexRow): Set<string> {
   return ids;
 }
 
+/** Which products an entry covers. Some entries leave the product-type column blank and say it with the limit
+ * ("0,0015 % Rinse-off products" for methylisothiazolinone). */
+const scopeOf = (r: AnnexRow) => (r['Product Type, body parts'] ?? '').trim() || (r['Maximum concentration in ready for use preparation'] ?? '');
+
 const rinseOffOnly = (productType: string) => {
   const parts = productType.split(/\n|\([a-z]\)/).map((s) => s.trim()).filter(Boolean);
   return parts.length > 0 && parts.every((p) => /rinse[- ]off/i.test(p));
@@ -148,18 +152,33 @@ export async function importCosing(seed: Seed) {
       bans++;
     }
   }
-  for (const no of ['III', 'IV', 'V', 'VI']) {
-    const A = await annex(no);
+  // A substance can be rinse-off only under one entry (benzalkonium chloride as a hair conditioner, Annex III)
+  // and allowed in any product under another (as a preservative, Annex V). It's only banned in leave-on products
+  // when every entry that covers it is rinse-off only.
+  const annexes = await Promise.all((['III', 'IV', 'V', 'VI'] as const).map(async (no) => ({ no, A: await annex(no) })));
+  const leaveOnOkIds = new Set<string>();
+  const leaveOnOkKeys = new Set<string>();
+  for (const { A } of annexes) {
+    for (const r of A.rows) {
+      if (rinseOffOnly(scopeOf(r))) continue;
+      for (const id of annexIds(seed, r)) leaveOnOkIds.add(id);
+      const k = annexKeys(r);
+      for (const c of k.cas) leaveOnOkKeys.add(`cas:${c}`);
+      for (const n of k.names) leaveOnOkKeys.add(`name:${n.toLowerCase()}`);
+    }
+  }
+  const refLeaveOnOk = (k: { cas: string[]; names: string[] }) => k.cas.some((c) => leaveOnOkKeys.has(`cas:${c}`)) || k.names.some((n) => leaveOnOkKeys.has(`name:${n.toLowerCase()}`));
+  for (const { no, A } of annexes) {
     for (const r of A.rows) {
       const ids = annexIds(seed, r);
       const where = `${COSING_PAGE}/list/${no}`;
-      const productType = r['Product Type, body parts'] ?? '';
+      const productType = scopeOf(r);
       const maxConc = (r['Maximum concentration in ready for use preparation'] ?? '').trim();
       const other = `${r['Other'] ?? ''} ${r['Wording of conditions of use and warnings'] ?? ''}`;
       const keys = annexKeys(r);
       if (maxConc) seed.addRef({ ...keys, flag: { authority: 'EU Annex III-VI', classification: 'allowed with limits', route: 'dermal', detail: `Annex ${no}/${r['Reference Number']}: max ${maxConc.replace(/\s+/g, ' ').slice(0, 200)}`, as_of: A.updated, source_url: where } });
       if (no === 'III' && /0[.,]001\s*%/.test(other) && /leave[- ]on/i.test(other)) seed.addRef({ ...keys, flag: { authority: 'EU fragrance allergen', classification: 'allergen', route: 'dermal', detail: `Annex III/${r['Reference Number']}: labelled allergen`, as_of: A.updated, source_url: where } });
-      if (rinseOffOnly(productType)) seed.addRef({ ...keys, market: { market: 'EU', use: 'leave-on', status: 'banned', reason: `Only permitted in rinse-off products (Annex ${no}/${r['Reference Number']})`, source_url: where, as_of: A.updated } });
+      if (rinseOffOnly(productType) && !refLeaveOnOk(keys)) seed.addRef({ ...keys, market: { market: 'EU', use: 'leave-on', status: 'banned', reason: `Only permitted in rinse-off products (Annex ${no}/${r['Reference Number']})`, source_url: where, as_of: A.updated } });
       for (const id of ids) {
         if (maxConc) {
           seed.addFlag({ ingredient_id: id, authority: 'EU Annex III-VI', classification: 'allowed with limits', route: 'dermal', detail: `Annex ${no}/${r['Reference Number']}: max ${maxConc.replace(/\s+/g, ' ').slice(0, 200)}`, as_of: A.updated, source_url: where });
@@ -171,7 +190,7 @@ export async function importCosing(seed: Seed) {
           flags++;
         }
         if (rinseOffOnly(productType)) {
-          seed.addMarket({ ingredient_id: id, market: 'EU', use: 'leave-on', status: 'banned', reason: `Only permitted in rinse-off products (Annex ${no}/${r['Reference Number']})`, source_url: where, as_of: A.updated });
+          if (!leaveOnOkIds.has(id)) seed.addMarket({ ingredient_id: id, market: 'EU', use: 'leave-on', status: 'banned', reason: `Only permitted in rinse-off products (Annex ${no}/${r['Reference Number']})`, source_url: where, as_of: A.updated });
           seed.addMarket({ ingredient_id: id, market: 'EU', use: 'rinse-off', status: 'restricted', reason: `Rinse-off only${maxConc ? `, max ${maxConc.replace(/\s+/g, ' ').slice(0, 80)}` : ''} (Annex ${no}/${r['Reference Number']})`, source_url: where, as_of: A.updated });
         }
       }
@@ -298,7 +317,7 @@ export function importHotlist(seed: Seed) {
     names: [name.replace(/\s*\([^)]*\)\s*$/, ''), name.replace(/,? and its salts.*$/i, ''), ...synonyms.split(/;|,(?![^(]*\))/).map((x) => x.trim())]
       .filter((x) => x.length > 2 && !/^see\b/i.test(x) && !GENERIC_NAME.test(x)),
   });
-  let banned = 0, restricted = 0, leaveOnBans = 0;
+  let banned = 0, restricted = 0, leaveOnBans = 0, purityOnly = 0;
   // A row listing many CAS numbers ("Boric acid and its salts": 11) can carry one another list uses for an
   // unrelated substance (68130-12-1 is PEG-5 DEDM hydantoin in CosIng). There, a CAS match must share a word.
   const STOP = new Set(['acid', 'and', 'its', 'salts', 'the', 'with', 'compounds', 'of', 'sodium', 'potassium', 'calcium']);
@@ -338,6 +357,9 @@ export function importHotlist(seed: Seed) {
   for (const e of entries) {
     const text = e.conditions.join(' ').replace(/\s+/g, ' ').trim();
     if (/^see\b/i.test(text)) continue; // cross-reference to another entry
+    // Purity specifications for manufacturers (glycerin's DEG limit, butadiene in butane, no isolated cannabinoids in
+    // hemp) say what the raw material must be, not where the ingredient may be used: they aren't restrictions.
+    if (/impurit|raw material used|pharmacopoeia|w\/w of 1,3-butadiene|must not contain an isolated or concentrated/i.test(text)) { purityOnly++; continue; }
     const keys = keysOf(e.name, e.cas, e.syn);
     // "Retinol and its esters": every entry it names (retinol, retinyl palmitate...), not just the first.
     const ids = idsFor(keys);
@@ -359,7 +381,7 @@ export function importHotlist(seed: Seed) {
     }
     restricted++;
   }
-  console.log(`Health Canada hotlist: ${banned} prohibited, ${restricted} restricted (${leaveOnBans} not allowed in leave-on), as of ${asOf}`);
+  console.log(`Health Canada hotlist: ${banned} prohibited, ${restricted} restricted (${leaveOnBans} not allowed in leave-on, ${purityOnly} purity specs left out), as of ${asOf}`);
   return true;
 }
 

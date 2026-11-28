@@ -1,5 +1,5 @@
 {
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "All scoring numbers live here. Changing this file and bumping version re-scores everything.",
   "bands": [
     {
@@ -1016,5 +1016,109 @@
       ],
       "cap_label": "{n} ingredients you wouldn't find in a kitchen"
     }
+  },
+  "cosmetic_quality": {
+    "_note": "Personal care only (leave-on and rinse-off). What an ingredient is, not just hazard listings: groups with known drawbacks cost points (rinse-off at the usual multiplier), and product rules cap the whole product. Groups in src/engine/cosmetic.ts. Names on a label are enough, so unrecognised ingredients still count.",
+    "class_penalties": {
+      "formaldehyde-releaser": {
+        "penalty": 35,
+        "endpoint": "formaldehyde",
+        "severity": "moderate",
+        "label": "releases formaldehyde",
+        "meaning": "Preservatives that slowly release formaldehyde (IARC Group 1 carcinogen by inhalation, and a common skin allergen). The EU requires a \"releases formaldehyde\" warning above 0.001%.",
+        "source_url": "https://eur-lex.europa.eu/eli/reg/2022/1181/oj",
+        "as_of": "2026-11-28"
+      },
+      "ethoxylated": {
+        "penalty": 15,
+        "endpoint": "formulation",
+        "label": "ethoxylated (PEG) ingredient",
+        "meaning": "Made with ethylene oxide; can carry traces of 1,4-dioxane, a by-product that is a possible carcinogen, unless removed in manufacturing.",
+        "source_url": "https://www.fda.gov/cosmetics/potential-contaminants-cosmetics/14-dioxane-cosmetics-manufacturing-byproduct",
+        "as_of": "2026-11-28"
+      },
+      "petroleum": {
+        "penalty": 10,
+        "endpoint": "formulation",
+        "label": "petroleum-derived oil or wax",
+        "meaning": "Mineral oil, petrolatum and paraffin waxes. Safe when fully refined; the EU bans them unless the refining history is known, because unrefined grades can carry polycyclic aromatic hydrocarbons.",
+        "source_url": "https://ec.europa.eu/growth/tools-databases/cosing/reference/annexes/list/II",
+        "as_of": "2026-11-28"
+      },
+      "silicone": {
+        "penalty": 10,
+        "endpoint": "formulation",
+        "label": "silicone",
+        "meaning": "Persist in the environment; the cyclic silicones D4, D5 and D6 are restricted in the EU for that reason.",
+        "source_url": "https://eur-lex.europa.eu/eli/reg/2024/1328/oj",
+        "as_of": "2026-11-28"
+      },
+      "synthetic-polymer": {
+        "penalty": 10,
+        "endpoint": "formulation",
+        "label": "synthetic polymer",
+        "meaning": "Plastics-type polymers (acrylates, nylon, polyethylene, polyquaterniums). The EU is phasing out intentionally added microplastics in cosmetics.",
+        "source_url": "https://eur-lex.europa.eu/eli/reg/2023/2055/oj",
+        "as_of": "2026-11-28"
+      },
+      "quaternary-ammonium": {
+        "penalty": 10,
+        "endpoint": "formulation",
+        "label": "quaternary ammonium compound",
+        "meaning": "Conditioning agents and antimicrobials (…trimonium chloride, quaternium, benzalkonium) that can irritate skin and eyes at higher strength."
+      }
+    },
+    "points_per_class": 2,
+    "max_points": 16,
+    "class_caps": [
+      {
+        "min_count": 6,
+        "cap": 59
+      },
+      {
+        "min_count": 4,
+        "cap": 69
+      },
+      {
+        "min_count": 2,
+        "cap": 79
+      }
+    ],
+    "class_cap_label": "{n} ingredients with known drawbacks",
+    "allergen_caps": {
+      "leave-on": [
+        {
+          "min_count": 5,
+          "cap": 59
+        },
+        {
+          "min_count": 3,
+          "cap": 69
+        },
+        {
+          "min_count": 1,
+          "cap": 79
+        }
+      ],
+      "rinse-off": [
+        {
+          "min_count": 5,
+          "cap": 69
+        },
+        {
+          "min_count": 3,
+          "cap": 79
+        }
+      ]
+    },
+    "allergen_cap_label": "{n} fragrance allergen{s}",
+    "fragrance_cap": {
+      "leave-on": 79
+    },
+    "fragrance_label": "undisclosed fragrance (the most common cause of cosmetic allergy)",
+    "formaldehyde_cap": 59,
+    "home_restricted_cap": 79,
+    "home_restricted_max_position": 5,
+    "home_restricted_label": "restricted where you live for this kind of product"
   }
 }

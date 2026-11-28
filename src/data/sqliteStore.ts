@@ -26,7 +26,11 @@ export class SqliteStore implements IngredientStore {
     return this.cache.get(id);
   }
   findExact(n: string) {
-    const r = this.db.prepare('SELECT ingredient_id FROM synonyms WHERE text_normalized = ? LIMIT 1').get(n) as Row | undefined;
+    // A name can belong to two entries ("stearic acid": its own entry and E570 "fatty acids"): the entry with that
+    // name wins, and rejected entries never do.
+    const r = this.db.prepare(`SELECT s.ingredient_id FROM synonyms s JOIN ingredients i ON i.id = s.ingredient_id
+      WHERE s.text_normalized = ? AND i.status != 'rejected'
+      ORDER BY lower(i.canonical_name) = ? DESC, lower(coalesce(i.inci_name, '')) = ? DESC, s.rowid LIMIT 1`).get(n, n, n) as Row | undefined;
     return r ? this.getIngredient(r.ingredient_id as string) : undefined;
   }
   findByENumber(e: string) {

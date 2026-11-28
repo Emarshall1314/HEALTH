@@ -1,11 +1,12 @@
 // Product score: position-weighted average with a worst-ingredient ceiling.
 import { bandFor, defaultRubric, severityRank, type Rubric } from './rubric';
 import { personalAlert } from './personal';
+import { cosmeticClasses, cosmeticClassesFromName, isFragranceName } from './cosmetic';
 import { kitchenClass, kitchenClassFromName, traitsFromName, traitsOf } from './traits';
 import { bannedElsewhereNotes, scoreIngredient } from './scoreIngredient';
 import type {
   BannedElsewhereNote, Concern, IngredientScore, IngredientStore, MatchResult, ProductItemResult,
-  ProductScore, ScoringContext, Severity,
+  ProductScore, ScoringContext, Severity, UseType,
 } from './types';
 
 export interface PersonalPrefs {
@@ -109,6 +110,14 @@ export function scoreProduct(
     const k = rubric.food_quality.kitchen;
     if (score !== null && kitchen.unfamiliar.length) score = Math.max(0, score - Math.min(k.max_points, k.points_per_unfamiliar * kitchen.unfamiliar.length));
   }
+  // Personal care: allergens, undisclosed fragrance, ingredient groups with known drawbacks, restrictions at home.
+  let cosmetic: ProductScore['cosmetic'];
+  if (ctx.useType !== 'ingested') {
+    cosmetic = cosmeticSummary(leaves, rubric);
+    const cq = rubric.cosmetic_quality;
+    const points = Math.min(cq.max_points, cq.points_per_class * cosmetic.classed.length) * (ctx.useType === 'rinse-off' ? rubric.rinse_off.topical_penalty_multiplier : 1);
+    if (score !== null && points) score = Math.max(0, score - points);
+  }
   // Ceilings: from the most serious ingredient flag, and (foods) from what the product is made of.
   const caps: NonNullable<ProductScore['cap']>[] = [];
   if (worst) {
@@ -121,6 +130,7 @@ export function scoreProduct(
     }
   }
   if (ctx.useType === 'ingested') caps.push(...foodCaps(leaves, rubric));
+  else if (cosmetic) caps.push(...cosmeticCaps(cosmetic, ctx.useType, rubric));
   // Everything that limits this product, most serious first (shown even when the score is already lower).
   const describe = (c: (typeof caps)[number]) => `${c.ingredient === PRODUCT ? '' : `${c.ingredient}: `}${c.reasons.join(', ')}`;
   const sortedCaps = [...caps].sort((a, b) => a.value - b.value);
@@ -181,11 +191,47 @@ export function scoreProduct(
     alerts,
     rubricVersion: rubric.version,
     ...(kitchen && { kitchen }),
+    ...(cosmetic && { cosmetic }),
     issues,
   };
 }
 
 const PRODUCT = 'This product';
+
+/** Personal care: who is a fragrance allergen, an undisclosed fragrance, in a group with known drawbacks, or restricted at home. */
+function cosmeticSummary(leaves: ProductItemResult[], rubric: Rubric): NonNullable<ProductScore['cosmetic']> {
+  const out: NonNullable<ProductScore['cosmetic']> = { allergens: [], fragrance: [], classed: [], formaldehyde: [], homeRestricted: [] };
+  for (const [pos, l] of leaves.entries()) {
+    const name = l.score?.name ?? l.match.item.name;
+    const concerns = l.score?.concerns ?? [];
+    if (concerns.some((c) => c.ruleId === 'sensitizer' || c.ruleId === 'strong_sensitizer')) out.allergens.push(name);
+    if ((l.match.ingredient?.undisclosed_mixture && isFragranceName(l.match.ingredient.inci_name ?? l.match.ingredient.canonical_name)) || isFragranceName(l.match.item.name)) out.fragrance.push(name);
+    const classes = l.match.ingredient ? cosmeticClasses(l.match.ingredient) : cosmeticClassesFromName(l.match.item.name);
+    if (classes.length) out.classed.push(name);
+    if (classes.includes('formaldehyde-releaser')) out.formaldehyde.push(name);
+    // "High in the list": the top third, and never below the rubric's position.
+    const high = pos < Math.min(rubric.cosmetic_quality.home_restricted_max_position, Math.ceil(leaves.length / 3));
+    if (high && concerns.some((c) => c.ruleId === 'home_restricted')) out.homeRestricted.push(name);
+  }
+  for (const k of Object.keys(out) as (keyof typeof out)[]) out[k] = dedupe(out[k]);
+  return out;
+}
+
+function cosmeticCaps(c: NonNullable<ProductScore['cosmetic']>, useType: UseType, rubric: Rubric): NonNullable<ProductScore['cap']>[] {
+  const cq = rubric.cosmetic_quality;
+  const use = useType as 'leave-on' | 'rinse-off';
+  const out: NonNullable<ProductScore['cap']>[] = [];
+  const list = (xs: string[]) => (xs.length ? ` (${xs.slice(0, 4).join(', ')}${xs.length > 4 ? ', …' : ''})` : '');
+  const ac = (cq.allergen_caps[use] ?? []).find((x) => c.allergens.length >= x.min_count);
+  if (ac) out.push({ value: ac.cap, ingredient: PRODUCT, severity: 'low', reasons: [`${cq.allergen_cap_label.replace('{n}', String(c.allergens.length)).replace('{s}', c.allergens.length === 1 ? '' : 's')}${list(c.allergens)}`] });
+  const fc = cq.fragrance_cap[use];
+  if (fc !== undefined && c.fragrance.length) out.push({ value: fc, ingredient: c.fragrance[0], severity: 'low', reasons: [cq.fragrance_label] });
+  if (c.formaldehyde.length) out.push({ value: cq.formaldehyde_cap, ingredient: c.formaldehyde[0], severity: 'moderate', reasons: [cq.class_penalties['formaldehyde-releaser']?.label ?? 'releases formaldehyde'] });
+  const cc = cq.class_caps.find((x) => c.classed.length >= x.min_count);
+  if (cc) out.push({ value: cc.cap, ingredient: PRODUCT, severity: 'low', reasons: [`${cq.class_cap_label.replace('{n}', String(c.classed.length))}${list(c.classed)}`] });
+  if (c.homeRestricted.length) out.push({ value: cq.home_restricted_cap, ingredient: c.homeRestricted[0], severity: 'none', reasons: [`${cq.home_restricted_label}, high in the list`] });
+  return out;
+}
 
 /** Which ingredients you'd find in a kitchen. Unknown names count as unfamiliar only when they plainly look industrial. */
 function kitchenSummary(leaves: ProductItemResult[]): NonNullable<ProductScore['kitchen']> {

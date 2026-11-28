@@ -97,3 +97,56 @@ describe('fortified cereal (vitamins and minerals added)', () => {
     expect(fit.reasons.join(' ')).not.toMatch(/12 ingredients/);
   });
 });
+
+describe('a Dove-style bar soap from the open database (crowd-entered list)', () => {
+  const db = seedCopy();
+  beforeAll(async () => { await migrate(db); });
+  const TEXT = 'Sodium Lauroyl Isethionate, Stearic Acid, Lauric Acid, Sodium Oleate, Water, Sodium Isethionate, Sodium Stearate, Cocamidopropyl Betaine, Glycerin, Sodium Laurate, Tetrasodium Etidronate Tetrasodium EDTA, Sodium Chloride, ou Titanium Dioxide';
+  const s = () => analyse({ ingredientsText: TEXT, useType: 'rinse-off', homeMarket: 'CA', today: '2026-11-28' }, ingredientStore(db)).ingredients;
+  const names = () => s().items.filter((i) => !i.isParent).map((i) => i.score?.name ?? `?${i.name}`);
+
+  it('stearic and lauric acid are themselves, not E570 "fatty acids"', () => {
+    expect(names()).toEqual(expect.arrayContaining(['Stearic Acid', 'Lauric Acid']));
+    expect(names()).not.toContain('Fatty acids');
+  });
+  it('a missing comma between two known ingredients is split', () => {
+    expect(names()).toEqual(expect.arrayContaining(['Tetrasodium Etidronate', 'Tetrasodium EDTA']));
+    expect(names().some((n) => /etidronate tetrasodium/i.test(n))).toBe(false);
+  });
+  it('a stray "ou" (French "or") is not an ingredient', () => {
+    expect(names().some((n) => /^\?ou$/i.test(n))).toBe(false);
+  });
+});
+
+describe('personal care is judged on more than hazard listings', () => {
+  const db = seedCopy();
+  beforeAll(async () => { await migrate(db); });
+  const score = (t: string, useType: 'leave-on' | 'rinse-off') => analyse({ ingredientsText: t, useType, homeMarket: 'CA', today: '2026-11-28' }, ingredientStore(db)).ingredients;
+  const ANTIPERSPIRANT = 'Aqua, Aluminum Chlorohydrate, Isoceteth-20, Paraffinum Liquidum, Butylene Glycol, Glyceryl Isostearate, Laureth-7 Citrate, Palmitamidopropyltrimonium Chloride, Propylene Glycol, PEG-150 Distearate, Parfum, Linalool, Citronellol, Benzyl Alcohol, Limonene, Alpha-Isomethyl Ionone';
+
+  it('an antiperspirant with five fragrance allergens, PEGs, mineral oil and a Canadian restriction is Caution at best', () => {
+    const s = score(ANTIPERSPIRANT, 'leave-on');
+    expect(s.score).toBeLessThanOrEqual(59);
+    expect(s.cosmetic!.allergens).toHaveLength(5);
+    expect(s.cosmetic!.classed).toEqual(expect.arrayContaining(['Isoceteth-20', 'Paraffinum Liquidum', 'PEG-150 Distearate']));
+    expect(s.cosmetic!.homeRestricted).toEqual(['Aluminum Chlorohydrate']);
+    expect(s.headline).toMatch(/5 fragrance allergens/);
+  });
+  it('shows pack (INCI) names: propylene glycol, fragrance', () => {
+    const names = score(ANTIPERSPIRANT, 'leave-on').items.map((i) => i.score?.name);
+    expect(names).toEqual(expect.arrayContaining(['Propylene Glycol', 'Fragrance']));
+  });
+  it('a simple shea butter cream stays Great', () => {
+    expect(score('Aqua, Butyrospermum Parkii Butter, Glycerin, Cetearyl Alcohol, Tocopherol', 'leave-on').band).toBe('great');
+  });
+  it('a formaldehyde releaser caps a shampoo at Caution', () => {
+    const s = score('Aqua, Sodium Laureth Sulfate, Cocamidopropyl Betaine, Sodium Chloride, DMDM Hydantoin, Citric Acid', 'rinse-off');
+    expect(s.score).toBeLessThanOrEqual(59);
+    expect(s.headline).toMatch(/releases formaldehyde/);
+  });
+  it('citric acid as a pH adjuster at the end does not trigger the "restricted where you live" ceiling', () => {
+    const s = score('Water, Saponified Coconut Oil, Saponified Olive Oil, Glycerin, Citric Acid, Tocopherol', 'rinse-off');
+    expect(s.cosmetic!.homeRestricted).toEqual([]);
+    expect(s.band).toBe('great');
+  });
+});

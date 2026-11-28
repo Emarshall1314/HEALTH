@@ -43,16 +43,14 @@ async function facets(base: string, pages: number): Promise<Map<string, number> 
 
 interface SearchPage { products: { ingredients_tags?: string[] }[] }
 
-const COUNTS_FILE = join(CACHE_DIR, 'off_sample_counts.json');
-
-async function sampleCounts(): Promise<Map<string, number>> {
+async function sampleCounts(base = OFF_SOURCE, file = 'off_sample_counts.json', plan: [string, number][] = [['&countries_tags=en:canada', 20], ['', 10]]): Promise<Map<string, number>> {
+  const COUNTS_FILE = join(CACHE_DIR, file);
   // Reuse the last sample: OFF throttles repeat searches, and the ranking barely moves day to day.
   if (existsSync(COUNTS_FILE)) return new Map(Object.entries(JSON.parse(readFileSync(COUNTS_FILE, 'utf8'))));
   const counts = new Map<string, number>();
-  const plan: [string, number][] = [['&countries_tags=en:canada', 20], ['', 10]];
   for (const [filter, pages] of plan) {
     for (let p = 1; p <= pages; p++) {
-      const url = `${OFF_SOURCE}/api/v2/search?fields=ingredients_tags&page_size=100&page=${p}&sort_by=unique_scans_n${filter}`;
+      const url = `${base}/api/v2/search?fields=ingredients_tags&page_size=100&page=${p}&sort_by=unique_scans_n${filter}`;
       try {
         const res = await fetchJson<SearchPage>(url, { minDelayMs: 6500, retries: 3 });
         for (const prod of res.products) for (const t of new Set(prod.ingredients_tags ?? [])) counts.set(t, (counts.get(t) ?? 0) + 1);
@@ -126,7 +124,13 @@ export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
     console.warn('  OFF facets down: sampling popular products via the search API (a few minutes)');
     offCounts = await sampleCounts();
   }
-  const obfCounts = (await facets(OBF_SOURCE, 20)) ?? new Map<string, number>();
+  // OBF facets now stop at the top 1,000 ingredients (later pages need a login). Rank the rest by how many
+  // of the most-scanned products (Canadian first) use them, so common ones like sodium oleate aren't left out.
+  const obfFacets = (await facets(OBF_SOURCE, 20)) ?? new Map<string, number>();
+  console.log('  OBF: sampling popular products to rank ingredients past the facet list (a few minutes the first time)');
+  const obfSample = await sampleCounts(OBF_SOURCE, 'obf_sample_counts.json', [['&countries_tags=en:canada', 15], ['&countries_tags=en:united-states', 10], ['', 15]]);
+  const obfCounts = new Map<string, number>();
+  for (const t of new Set([...obfFacets.keys(), ...obfSample.keys()])) obfCounts.set(t, (obfFacets.get(t) ?? 0) + (obfSample.get(t) ?? 0) / 1000);
 
   // ---- food additives: all with an E-number ----
   for (const [tag, e] of Object.entries(offAdd)) {
@@ -172,7 +176,7 @@ export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
 
   // ---- personal-care ingredients: top N by use ----
   const beautyTags = Object.keys(obfIng)
-    .filter((t) => obfIng[t].name?.en)
+    .filter((t) => (obfIng[t].name?.en ?? '').trim().length >= 3) // junk tags like "p"
     .sort((a, b) => (obfCounts.get(b) ?? 0) - (obfCounts.get(a) ?? 0))
     .slice(0, opts.beautyCount);
   for (const t of UNDISCLOSED) if (obfIng[t] && !beautyTags.includes(t)) beautyTags.push(t);

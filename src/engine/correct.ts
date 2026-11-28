@@ -12,7 +12,7 @@ export const FORM_WORDS = [
   'distilled', 'filtered', 'purified', 'ground', 'powdered', 'granulated', 'chopped', 'sliced', 'diced', 'minced', 'crushed', 'shredded', 'grated',
   'unbleached', 'bleached', 'enriched', 'fortified', 'refined', 'unrefined', 'cold pressed', 'cold-pressed', 'expeller pressed', 'expeller-pressed',
   'extra virgin', 'virgin', 'natural', 'organic', 'certified organic', 'fair trade', 'fairtrade', 'non-gmo', 'non gmo', 'unsweetened', 'unsalted',
-  'premium', 'fine', 'coarse', 'reconstituted', 'concentrated', 'plain', 'original', 'regular', 'classic', 'simple', 'traditional', 'old fashion',
+  'saponified', 'premium', 'fine', 'coarse', 'reconstituted', 'concentrated', 'plain', 'original', 'regular', 'classic', 'simple', 'traditional', 'old fashion',
 ];
 const FORM_RE = new RegExp(`\\b(${[...FORM_WORDS].sort((a, b) => b.length - a.length).map((w) => w.replace(/[-]/g, '[- ]?')).join('|')})\\b`, 'g');
 

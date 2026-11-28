@@ -41,7 +41,7 @@ describe('worked example: leave-on moisturizer', () => {
 
   it('leads with the cause', () => {
     expect(result.headline).toBe(
-      'Capped by BHA: possible carcinogen (IARC 2B), suspected endocrine disruptor.',
+      'Capped by BHA: possible carcinogen (IARC 2B), suspected endocrine disruptor. Also: Parfum: undisclosed fragrance (the most common cause of cosmetic allergy).',
     );
   });
 

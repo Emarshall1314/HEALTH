@@ -126,3 +126,10 @@ describe('spelling budget', () => {
     expect(match(parse('Glycerinn').items, store, old)[0].ingredient).toBeDefined();
   });
 });
+
+describe('missing commas in crowd-entered lists', () => {
+  const store = new MemoryStore(testStoreData);
+  it('never cuts a name into a known part and an unknown non-salt part', () => {
+    expect(match(parse('organic cane sugar syrup').items, store)).toHaveLength(1);
+  });
+});

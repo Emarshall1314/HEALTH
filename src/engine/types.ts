@@ -212,4 +212,7 @@ export interface ProductScore {
   issues: string[];
   /** Foods: ingredient names by whether you'd cook with them. */
   kitchen?: { kitchen: string[]; unfamiliar: string[]; nutrients: string[]; unknown: string[] };
+  /** Personal care: fragrance allergens, undisclosed fragrance, ingredients in groups with known drawbacks, formaldehyde
+   * releasers, and ingredients restricted where you live for this kind of product. */
+  cosmetic?: { allergens: string[]; fragrance: string[]; classed: string[]; formaldehyde: string[]; homeRestricted: string[] };
 }

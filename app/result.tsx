@@ -137,6 +137,19 @@ export default function Result() {
         </View>
       )}
 
+      {/* Personal care: what the product is made of, beyond hazard listings */}
+      {s.cosmetic && (s.cosmetic.allergens.length + s.cosmetic.fragrance.length + s.cosmetic.classed.length > 0) && (
+        <View style={styles.kitchenRow}>
+          <Ionicons name="flask-outline" size={18} color={colors.warn} />
+          <View style={{ flex: 1, gap: 4 }}>
+            {s.cosmetic.allergens.length > 0 && <Text style={[type.small, { color: colors.text }]}>{`${s.cosmetic.allergens.length} fragrance allergen${s.cosmetic.allergens.length === 1 ? '' : 's'} (EU-labelled): ${s.cosmetic.allergens.join(', ')}.`}</Text>}
+            {s.cosmetic.fragrance.length > 0 && <Text style={[type.small, { color: colors.text }]}>Undisclosed fragrance: the label doesn&apos;t say what&apos;s in it.</Text>}
+            {s.cosmetic.classed.length > 0 && <Text style={[type.small, { color: colors.text }]}>{`Ingredients with known drawbacks: ${s.cosmetic.classed.join(', ')}.`}</Text>}
+            <Text style={type.small}>Tap an ingredient to see why.</Text>
+          </View>
+        </View>
+      )}
+
       {/* Diets */}
       {isFood && dietFits.length > 0 && (
         <View style={{ gap: space.sm }}>
@@ -187,7 +200,8 @@ export default function Result() {
         <View style={styles.chips}>
           {leaves.map((i, idx) => (
             <Pressable
-              key={idx}
+              // Keyed on whether it's known: Android keeps a dashed border when only the style changes.
+              key={`${idx}-${i.score ? 'k' : 'u'}`}
               onPress={() => i.score && setSheet(i.score.ingredientId)}
               style={[styles.chip, { borderColor: scoreColor(i.score?.score) }, !i.score && styles.chipUnknown]}
             >

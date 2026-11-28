@@ -52,6 +52,9 @@ export function extractShades(text: string): { text: string; shades: string } | 
   return { text: (text.slice(0, m.index) + ' ' + text.slice(removeTo)).trim(), shades: text.slice(body, end).replace(/[.\s]+$/, '') };
 }
 
+/** "and" / "or" in the label languages we read. */
+const CONNECTOR = /^(and|or|and\/or|ou|et|et\/ou|und|oder|y|o|e)$/;
+
 const FORMULA_CODE = /^\s*[a-z]\d{5,7}\b[\s,.:]*/;
 
 const PERCENT = /\(?\s*(\d+(?:[.,]\d+)?)\s*%\s*\)?/;
@@ -77,7 +80,7 @@ export function splitTopLevel(text: string): string[] {
 
 function cleanName(s: string): string {
   return s
-    .replace(/^(and|&)\s+/, '')
+    .replace(/^(and|&|or|ou|et|und|y)\s+/, '') // "and" in English, French, German, Spanish
     .replace(/\s+in varying proportions\b/, '')
     .replace(/\s+(?:added\s+)?to (?:preserve|protect|maintain|retain) [a-z ]+$/, '')
     .replace(/[.:;,]+$/g, '')
@@ -223,7 +226,8 @@ export function parse(labelText: string): ParseResult {
       if (!rest) continue;
     }
     const item = parseItem(part.replace(MINOR_TOKEN, ''), minor);
-    if (item && item.name !== '.') items.push(item);
+    // A lone connector left by a bilingual or badly punctuated list ("sodium chloride, ou titanium dioxide").
+    if (item && item.name !== '.' && !(item.children.length === 0 && CONNECTOR.test(item.name))) items.push(item);
   }
   const shadeParts = [...(shade ? splitTopLevel(shade.shades.replace(/,\s*and\s+/g, ', ')) : []), ...shadeNames];
   if (shadeParts.length) {

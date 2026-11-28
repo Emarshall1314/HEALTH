@@ -60,6 +60,7 @@ export function ingredientsLookUsable(text: string | null, store: IngredientStor
   if (!text || text.trim().length < 3) return false;
   const items = parse(text).items;
   if (items.length === 0) return false;
-  const matched = match(items, store).filter((m) => m.ingredient || m.children.some((c) => c.ingredient)).length;
-  return items.length === 1 ? matched === 1 : matched / items.length >= 0.4;
+  const results = match(items, store); // can be longer than items: run-together names are split
+  const matched = results.filter((m) => m.ingredient || m.children.some((c) => c.ingredient)).length;
+  return results.length === 1 ? matched === 1 : matched / results.length >= 0.4;
 }

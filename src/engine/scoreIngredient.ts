@@ -1,5 +1,6 @@
 // Deterministic ingredient scoring. Reads only flags, market_status and history_of_use.
 import { defaultRubric, maxSeverity, stepDown, type FlagRule, type Rubric } from './rubric';
+import { cosmeticClasses, inciDisplay } from './cosmetic';
 import { kitchenClass, traitsOf } from './traits';
 import type {
   BannedElsewhereNote, Concern, Flag, Ingredient, IngredientScore, IngredientStore, Market,
@@ -41,6 +42,11 @@ function isInEffect(ms: MarketStatus, today: string, rubric: Rubric): boolean {
   return false;
 }
 
+/** On personal-care products, the INCI name people see on the pack ("Propylene Glycol", not "Methylethylene glycol"). */
+export function displayNameFor(ing: Pick<Ingredient, 'canonical_name' | 'inci_name'>, useType: UseType): string {
+  return useType !== 'ingested' && ing.inci_name ? inciDisplay(ing.inci_name) : ing.canonical_name;
+}
+
 export function scoreIngredient(
   ingredient: Ingredient,
   store: Pick<IngredientStore, 'flagsFor' | 'marketStatusFor'>,
@@ -55,7 +61,7 @@ export function scoreIngredient(
 
   if (ingredient.undisclosed_mixture) {
     return {
-      ingredientId: ingredient.id, name: ingredient.canonical_name, route,
+      ingredientId: ingredient.id, name: displayNameFor(ingredient, ctx.useType), route,
       score: rubric.undisclosed_mixture.score,
       confidence: rubric.undisclosed_mixture.confidence,
       steps: [{ kind: 'fixed', value: rubric.undisclosed_mixture.score, reason: 'Undisclosed mixture: contents unknown' }],
@@ -115,6 +121,26 @@ export function scoreIngredient(
         ruleId: 'market_elsewhere', label: `${ms.status === 'banned' ? 'banned' : 'being phased out'} in ${ms.market}`,
         severity: r.severity, endpoint: r.endpoint, source_url: ms.source_url, as_of: ms.as_of,
       });
+    }
+  }
+
+  // ---- personal care: ingredient groups with known drawbacks (PEG/ethoxylated, petroleum, silicones...) ----
+  if (ctx.useType !== 'ingested') {
+    for (const cls of cosmeticClasses(ingredient)) {
+      const rule = rubric.cosmetic_quality.class_penalties[cls];
+      if (!rule) continue;
+      const ruleId = `cosmetic:${cls}`;
+      pens.push({
+        kind: 'penalty', value: -(rinseOff ? rule.penalty * rubric.rinse_off.topical_penalty_multiplier : rule.penalty), endpoint: rule.endpoint, reason: rule.label, ruleId,
+        ...(rule.source_url && { source_url: rule.source_url, as_of: rule.as_of }),
+        severity: rule.severity ?? 'none', blocksBonus: true,
+      });
+      concerns.push({ ruleId, label: rule.label, meaning: rule.meaning, severity: rule.severity ?? 'none', endpoint: rule.endpoint, ...(rule.source_url && { source_url: rule.source_url, as_of: rule.as_of }) });
+    }
+    // Allowed where you live, but only under conditions (Health Canada hotlist): noted for the product rule.
+    const homeRestricted = markets.find((m) => isHomeMarket(m.market, ctx.homeMarket) && coversUse(m.use, productUse) && m.status === 'restricted');
+    if (homeRestricted) {
+      concerns.push({ ruleId: 'home_restricted', label: `restricted in ${marketName(homeRestricted.market)} for ${describeUse(homeRestricted.use)}`, severity: 'none', endpoint: 'regulatory', source_url: homeRestricted.source_url, as_of: homeRestricted.as_of });
     }
   }
 
@@ -186,7 +212,7 @@ export function scoreIngredient(
   if (ingredient.history_of_use === 'novel') confidence = Math.min(confidence, rubric.novel_confidence_cap);
   confidence *= provMult;
 
-  return { ingredientId: ingredient.id, name: ingredient.canonical_name, route, score, confidence, steps, concerns, severity };
+  return { ingredientId: ingredient.id, name: displayNameFor(ingredient, ctx.useType), route, score, confidence, steps, concerns, severity };
 }
 
 const MARKET_NAMES: Record<string, string> = { CA: 'Canada', US: 'the US', 'US-CA': 'California', EU: 'the EU', UK: 'the UK', 'AU/NZ': 'Australia/New Zealand', JP: 'Japan' };

@@ -38,6 +38,20 @@ export function explainProduct(s: ProductScore, rubric: Rubric = defaultRubric):
         : 'Everything here is something you could cook with.',
     });
   }
+  if (s.cosmetic) {
+    const cq = rubric.cosmetic_quality;
+    const c = s.cosmetic;
+    lines.push({
+      label: 'Personal-care rules',
+      value: `${c.allergens.length} allergen${c.allergens.length === 1 ? '' : 's'} · ${c.classed.length} with drawbacks`,
+      detail: [
+        c.allergens.length ? `Fragrance allergens: ${c.allergens.join(', ')}. Counted, not averaged away: the more there are, the lower the ceiling.` : 'No EU-labelled fragrance allergens.',
+        c.fragrance.length ? 'Undisclosed fragrance: its contents are unknown, and fragrance is the most common cause of cosmetic allergy.' : '',
+        c.classed.length ? `Ingredients with known drawbacks (PEG/ethoxylated, petroleum, silicone, synthetic polymer, quaternary ammonium, formaldehyde releaser): ${c.classed.join(', ')}. Each costs ${cq.points_per_class} points (up to ${cq.max_points}), and the ceiling drops as their number grows.` : '',
+        c.homeRestricted.length ? `Restricted where you live and high in the list: ${c.homeRestricted.join(', ')}.` : '',
+      ].filter(Boolean).join(' '),
+    });
+  }
   lines.push({
     label: 'Weighted average',
     value: String(Math.round(s.weightedAverage)),

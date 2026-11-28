@@ -44,6 +44,17 @@ export interface Rubric {
       trans_fat: { cap: number; label: string };
     };
   };
+  cosmetic_quality: {
+    class_penalties: Record<string, { penalty: number; endpoint: string; label: string; severity?: Severity; meaning?: string; source_url?: string; as_of?: string }>;
+    points_per_class: number; max_points: number;
+    class_caps: { min_count: number; cap: number }[]; class_cap_label: string;
+    allergen_caps: Partial<Record<'leave-on' | 'rinse-off', { min_count: number; cap: number }[]>>; allergen_cap_label: string;
+    fragrance_cap: Partial<Record<'leave-on' | 'rinse-off', number>>; fragrance_label: string;
+    formaldehyde_cap: number;
+    home_restricted_cap: number; home_restricted_label: string;
+    /** Only when it's this high in the list: limits are concentrations, and a pH adjuster at the end is far below them. */
+    home_restricted_max_position: number;
+  };
   severity_order: Severity[];
   severity_caps: Partial<Record<Severity, number>>;
   rinse_off: { topical_penalty_multiplier: number; severity_steps_down: number };

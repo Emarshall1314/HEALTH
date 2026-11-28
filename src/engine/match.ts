@@ -152,7 +152,49 @@ export function matchOne(item: ParsedItem, store: IngredientStore, rubric: Rubri
   return base;
 }
 
+/** Salt and other prefix words that begin a separate chemical name. */
+const SALT_PREFIX = /^(sodium|potassium|calcium|magnesium|ammonium|zinc|disodium|trisodium|tetrasodium|dipotassium|tripotassium|aluminum|aluminium|peg|ppg)$/;
+
+/**
+ * Crowd-entered lists sometimes miss a comma: "tetrasodium etidronate tetrasodium edta" is two ingredients.
+ * If an unrecognised name splits into known ingredients (each found exactly), use the parts. One part may be
+ * unknown when it looks like the start of a separate chemical name (a salt word plus at least one more word),
+ * as long as the known parts are at least two words: so "organic cane sugar syrup" is never cut up.
+ */
+export function splitRunTogether(item: ParsedItem, store: IngredientStore, opts: { allKnown?: boolean } = {}): ParsedItem[] | null {
+  if (item.children.length) return null;
+  const words = normalizeName(item.name).split(' ').filter(Boolean);
+  if (words.length < 3 || words.length > 14) return null;
+  const known = (seg: string) => !!store.findExact(seg) || variants(seg).some((v) => !!store.findExact(v));
+  type Path = { segs: string[]; unknown: number };
+  const cost = (p: Path) => p.segs.length + p.unknown * 3;
+  const best: (Path | null)[] = [{ segs: [], unknown: 0 }, ...words.map(() => null)];
+  for (let end = 1; end <= words.length; end++) {
+    for (let start = Math.max(0, end - 6); start < end; start++) {
+      const prev = best[start];
+      if (!prev || end - start < 2) continue;
+      const seg = words.slice(start, end).join(' ');
+      let next: Path | null = null;
+      if (known(seg)) next = { segs: [...prev.segs, seg], unknown: prev.unknown };
+      else if (prev.unknown === 0 && SALT_PREFIX.test(words[start]) && !(start === 0 && end === words.length)) next = { segs: [...prev.segs, seg], unknown: 1 };
+      if (next && (!best[end] || cost(next) < cost(best[end]!))) best[end] = next;
+    }
+  }
+  const path = best[words.length];
+  if (!path || path.segs.length < 2 || path.segs.length === path.unknown) return null;
+  if (opts.allKnown && path.unknown) return null;
+  return path.segs.map((p) => ({ raw: p, name: p, ...(item.minor && { minor: true }), ...(item.shade && { shade: true }), children: [] }));
+}
+
 export function match(items: ParsedItem[], store: IngredientStore, rubric: Rubric = defaultRubric): MatchResult[] {
   const budget = spellBudget(rubric);
-  return items.map((i) => matchOne(i, store, rubric, budget));
+  return items.flatMap((i) => {
+    const m = matchOne(i, store, rubric, budget);
+    // A close-but-not-exact match can hide a missing comma ("tetrasodium etidronate tetrasodium edta" is close to
+    // "tetrasodium etidronate"): when the name splits into ingredients that are all known exactly, the split wins.
+    const approximate = m.method === 'fuzzy' || m.method === 'corrected';
+    if (m.ingredient && !approximate) return [m];
+    const parts = splitRunTogether(i, store, { allKnown: !!m.ingredient });
+    return parts ? parts.map((p) => matchOne(p, store, rubric, budget)) : [m];
+  });
 }

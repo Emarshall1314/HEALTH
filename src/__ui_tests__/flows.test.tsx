@@ -61,6 +61,15 @@ describe('scoring', () => {
     expect(await screen.findByText(/5 of 6 ingredients are things you'd cook with.*The 6 added vitamins and minerals aren't counted either way/)).toBeTruthy();
   });
 
+  it('an antiperspirant shows its fragrance allergens and ingredients with known drawbacks', async () => {
+    const r = await start();
+    await typeAndScore(r, 'Aqua, Aluminum Chlorohydrate, Isoceteth-20, Paraffinum Liquidum, Butylene Glycol, PEG-150 Distearate, Parfum, Linalool, Citronellol, Benzyl Alcohol, Limonene, Alpha-Isomethyl Ionone', 'Leave-on');
+    expect(await screen.findByText(/^5 fragrance allergens \(EU-labelled\)/)).toBeTruthy();
+    expect(screen.getByText(/^Ingredients with known drawbacks: .*PEG-150 Distearate/)).toBeTruthy();
+    const ring = await screen.findByLabelText(/^Ingredient score \d+/);
+    expect(Number(/(\d+)/.exec(ring.props.accessibilityLabel)![1])).toBeLessThanOrEqual(59);
+  });
+
   it('a junk-food list scores low and explains why', async () => {
     const r = await start();
     await typeAndScore(r, 'Sugar, enriched wheat flour, palm oil, high fructose corn syrup, partially hydrogenated soybean oil, Red 40, Yellow 5, TBHQ', 'Food');

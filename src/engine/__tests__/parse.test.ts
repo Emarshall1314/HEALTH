@@ -180,3 +180,10 @@ describe('formula codes printed with cosmetic lists', () => {
     expect(names(t)).toEqual(['aqua', 'glycerin']);
   });
 });
+
+describe('connectors', () => {
+  it.each(['Water, salt, ou sugar', 'Water, salt, or, sugar', 'Eau, sel et sucre'])('%s', (t) => {
+    expect(names(t).every((n) => !/^(ou|or|et)$/.test(n))).toBe(true);
+    expect(names(t).at(-1)).toMatch(/sugar|sucre/);
+  });
+});
