@@ -1,5 +1,5 @@
 // Resolve parsed items to ingredients: exact synonym -> E/CI number -> CAS -> fuzzy.
-import { FORM_WORDS, headNouns, isFinishedProduct, ocrFixes, stripFormWords, WordIndex, type SpellOptions } from './correct';
+import { editDistance, FORM_WORDS, headNouns, isFinishedProduct, ocrFixes, stripFormWords, WordIndex, type SpellOptions } from './correct';
 import { extractCas, extractCI, extractENumber, normalizeName } from './normalize';
 import { defaultRubric, type Rubric } from './rubric';
 import type { Ingredient, IngredientStore, MatchResult, ParsedItem } from './types';
@@ -143,6 +143,11 @@ export function matchOne(item: ParsedItem, store: IngredientStore, rubric: Rubri
       return { ...base, uncertain: { candidate: ing, similarity: best.sim } };
     }
   }
+  // Words cut off at the edge of a photo of a curved tube: "bcerin" (glycerin), "dyza sativa starch" (oryza...).
+  if (budget.spell-- > 0) {
+    const guess = edgeClipGuess(key, store);
+    if (guess) return { ...base, uncertain: { candidate: guess.ing, similarity: trigramSimilarity(key, guess.as) } };
+  }
   // Last resort, as a suggestion only: the name without its leading words ("malted barley flour" -> "barley flour").
   // (For "instant oatmeal" this offers "oatmeal" to confirm rather than matching it silently.)
   for (const h of [stripFormWords(key.replace(FORM_ONLY_RE, ' ')).trim(), ...headNouns(stripFormWords(key))].filter((h) => h && h !== key)) {
@@ -150,6 +155,33 @@ export function matchOne(item: ParsedItem, store: IngredientStore, rubric: Rubri
     if (hit) return { ...base, uncertain: { candidate: hit, similarity: trigramSimilarity(key, h) } };
   }
   return base;
+}
+
+/**
+ * A suggestion (never a silent match) for a name whose first letters, or a stray fragment before it, were lost at
+ * the edge of the photo: complete the first word from the end of a known word (one slip allowed), and only accept
+ * it when the completed name is a known ingredient and the completion is unique.
+ */
+export function edgeClipGuess(key: string, store: IngredientStore): { ing: Ingredient; as: string } | null {
+  const words = key.split(' ').filter(Boolean);
+  const starts = words.length > 1 && words[0].length <= 3 ? [words, words.slice(1)] : [words];
+  const vocab = [...store.vocabulary()];
+  for (const ws of starts) {
+    const [first, ...rest] = ws;
+    if (!first || first.length < 3) continue;
+    const found = new Map<string, { ing: Ingredient; as: string }>();
+    for (const v of vocab) {
+      if (v.length <= first.length || v.length > first.length + 4) continue;
+      const tail = v.slice(v.length - first.length);
+      if (tail !== first && (first.length < 5 || editDistance(first, tail, 1) > 1)) continue;
+      const name = [v, ...rest].join(' ');
+      const ing = store.findExact(name);
+      if (ing) found.set(ing.id, { ing, as: name });
+      if (found.size > 1) break;
+    }
+    if (found.size === 1) return [...found.values()][0];
+  }
+  return null;
 }
 
 /** Salt and other prefix words that begin a separate chemical name. */

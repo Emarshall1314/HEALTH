@@ -81,5 +81,8 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   entries goes to the one with that canonical/INCI name; lone "or/ou/et/y" are dropped. Health Canada purity specs
   (glycerin DEG, butane butadiene) aren't restrictions; an EU rinse-off-only entry is a leave-on ban only when no other
   entry allows leave-on (scope can be in the max-concentration column).
+- Label photos of curved tubes: a cut-off header ("Ingredi", no colon) still starts the list, list-like text after a
+  stray full stop stays in the list (parse.listLike), and a word clipped at the edge gets a suggestion to confirm
+  (match.edgeClipGuess), never a silent match.
 - Screen-level crashes show app/_layout.tsx ErrorBoundary (message + stack) instead of closing the app.
 - "Don't use" on an AI entry (setEntryUsed) sticks: it is never refreshed or re-created; "Use again" undoes it.

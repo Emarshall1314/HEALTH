@@ -190,7 +190,14 @@ export function parse(labelText: string): ParseResult {
 
   // "Active ingredients: X. Inactive ingredients: Y" is one list
   text = text.replace(/\.?\s*\b(?:inactive|other) ingredients\s*:/g, ',');
+  const hadHeader = LEADING_HEADERS.test(text);
   text = text.replace(LEADING_HEADERS, '').replace(/^(ingredients?|inci)\s*[,-]\s*/, '');
+  // No "Ingredients:" header: it may be cut off at the edge of the photo ("... handkrem. Ingredi ua, coco-caprylate,").
+  // A word starting "ingred" (or "inci") with a list right after it starts the list; the text before is the product name.
+  if (!hadHeader) {
+    const cut = /\b(?:ingr[eé]d[a-zé]{0,9}|inci)\b\s*[:.]?\s*(?=[^.]{0,60},[^.]{0,60},)/.exec(text);
+    if (cut && cut.index > 0) text = text.slice(cut.index + cut[0].length);
+  }
   // Formula / batch codes printed with the list ("G684942 INGREDIENTS:", "INGREDIENTS G684942, ISODODECANE"): not ingredients.
   text = text.replace(FORMULA_CODE, '').replace(/^(?:ingredients?|inci)\b[\s,:-]*/, '').replace(FORMULA_CODE, '');
   // A second header means a second language: keep the first section (the UI lets you pick another).
@@ -203,8 +210,9 @@ export function parse(labelText: string): ParseResult {
     const named = /^([a-z][a-z &'-]{2,30}):\s*(.+)$/.exec(sentence);
     if (named && !/^contains?\b/.test(named[1]) && named[2].includes(',')) {
       kept.push(`${named[1]} (${named[2]})`);
-    } else if (i === 0 || MINOR_MARKERS.some((re) => { re.lastIndex = 0; return re.test(sentence); })) {
-      // The first sentence, or a "Contains 2% or less of: ..." continuation, is part of the list.
+    } else if (i === 0 || MINOR_MARKERS.some((re) => { re.lastIndex = 0; return re.test(sentence); }) || (kept.length > 0 && listLike(sentence))) {
+      // The first sentence, a "Contains 2% or less of: ..." continuation, or more list after a full stop that was
+      // really a comma (an OCR slip: "Glyceryl Stearate Citrate. Betaine, Oryza Sativa Starch, ...").
       kept.push(sentence);
     } else {
       notes.push(sentence);
@@ -244,6 +252,15 @@ export function parse(labelText: string): ParseResult {
  * Split on ". " between sentences. A period after a 1–2 letter word is an
  * abbreviation ("s. thermophilus", "no. 3"), not a sentence end. Ignores periods inside parens.
  */
+/** Reads like more of an ingredient list (several commas, short pieces), not a sentence of prose. */
+function listLike(sentence: string): boolean {
+  if (/^(contains?|may contain|allergens?|warnings?|cautions?|directions|how to use|store|keep|made|produced|packed|distributed|best before)\b/.test(sentence)) return false;
+  const parts = sentence.split(',').map((p) => p.trim()).filter(Boolean);
+  if (parts.length < 3) return false;
+  const words = parts.map((p) => p.split(/\s+/).length);
+  return words.reduce((a, b) => a + b, 0) / parts.length <= 4 && Math.max(...words) <= 8;
+}
+
 export function splitSentences(text: string): string[] {
   const out: string[] = [];
   let depth = 0;

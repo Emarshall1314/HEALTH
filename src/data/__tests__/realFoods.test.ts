@@ -187,3 +187,13 @@ describe('banned for another use', () => {
     expect(r.items.flatMap((i) => i.score?.concerns ?? []).some((c) => c.ruleId === 'market_other_use')).toBe(false);
   });
 });
+
+describe('words cut off at the edge of the photo', () => {
+  const db = seedCopy();
+  beforeAll(async () => { await migrate(db); });
+  it.each([['bcerin', 'Glycerol'], ['tonellol', 'Citronellol'], ['ger tonellol', 'Citronellol']])('"%s" is offered as %s, to confirm', (t, want) => {
+    const s = analyse({ ingredientsText: t, useType: 'leave-on', homeMarket: 'CA', today: '2026-11-28' }, ingredientStore(db)).ingredients;
+    expect(s.uncertain[0]?.candidate).toMatch(new RegExp(want, 'i'));
+    expect(s.items[0].score).toBeUndefined(); // a suggestion, never a silent match
+  });
+});

@@ -193,3 +193,19 @@ describe('bilingual "or" in brackets', () => {
     expect(parse('Sodium chloride, kaolin or (ou) titanium dioxide.').items.at(-1)).toMatchObject({ name: 'kaolin or titanium dioxide', children: [] });
   });
 });
+
+describe('photos of curved tubes (header and line ends cut off)', () => {
+  const OCR = 'N) Verzorgande handcrème (FR) Crème de soin pour ma\nDa Pflegende Handcreme (ES) Crema de culdado de me\nlardarnde handkräm (NO) Pleiende håndkrem. Ingredi\nua, Coco-Caprylate/Caprate, Mangifera ndica Seed &\nBcerin, Glyceryl Stearate, Glyceryl Stearate Citrate. Be\nDyza Sativa Starch, Parfum, Cetearyl Alcohol, Rosa Ca\nBed Oil, Sodium Levulinate, Tocopherol, Sodium Hyaur\nlathan Gum, Sodium Anisate, Helianthus Annuus Se:\nraloci, Citric Acid, Hexyl Cinnarmal, Limonene, Ger\ntonellol, Citral.';
+  it('a cut-off "Ingredi" header still starts the list; the product name before it is dropped', () => {
+    const n = names(OCR);
+    expect(n[0]).toBe('ua');
+    expect(n.some((x) => /handcreme|creme de soin/.test(x))).toBe(false);
+  });
+  it('a full stop that was really a comma does not end the list', () => {
+    expect(names(OCR)).toEqual(expect.arrayContaining(['parfum', 'tocopherol', 'citric acid', 'citral']));
+    expect(parse(OCR).notes).toEqual([]);
+  });
+  it('prose after the list is still a note', () => {
+    expect(parse('Water, salt, sugar. Store in a cool, dry place, away from sunlight.').notes).toHaveLength(1);
+  });
+});
