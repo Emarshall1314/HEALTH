@@ -8,16 +8,21 @@ import { applyDiff, makeDiff } from './seedDiff';
 
 const TEMP = 'seed-bundled.db';
 
-export async function mergeBundledSeed(db: SQLiteDatabase, onStart?: () => void | Promise<void>): Promise<boolean> {
+/** What the merge is doing, for the loading screen (the compare and apply steps hold the app up). */
+export type MergeStep = { kind: 'copy' } | { kind: 'compare' } | { kind: 'apply'; ingredients: number };
+
+export async function mergeBundledSeed(db: SQLiteDatabase, onStep?: (step: MergeStep) => void | Promise<void>): Promise<boolean> {
   const current = db.getFirstSync<{ value: string }>("SELECT value FROM meta WHERE key = 'seed_version'")?.value ?? '';
   if (!(BUNDLED_SEED_VERSION > current)) return false; // versions are sortable UTC stamps
-  await onStart?.(); // e.g. tell the user: the merge below holds the app up for a while
+  await onStep?.({ kind: 'copy' });
   // importDatabaseFromAssetAsync is the same copy SQLiteProvider uses for assetSource.
   await importDatabaseFromAssetAsync(TEMP, { assetId: require('../../assets/seed.db'), forceOverwrite: true });
   const bundled = openDatabaseSync(TEMP);
   try {
     const target = expoDiffDb(db);
+    await onStep?.({ kind: 'compare' });
     const diff = makeDiff(target, expoDiffDb(bundled));
+    await onStep?.({ kind: 'apply', ingredients: diff.ingredients.upsert.length + diff.ingredients.delete.length });
     db.withTransactionSync(() => { applyDiff(target, diff); });
     return true;
   } finally {

@@ -137,11 +137,13 @@ export function Empty({ icon, title, children }: { icon: IconName; title: string
 }
 
 /**
- * Full-screen wait with a spinner, for work the app can't be used during (setting up the database). The spinner is
- * native, so it keeps turning while the work holds up everything else. Shown after `showAfterMs` (a quick start shows
- * nothing); after `slowAfterMs` it says it's still going.
+ * Full-screen wait with a spinner, for work the app can't be used during (setting up the database): what it's doing
+ * now, with the finished steps ticked above it. The spinner is native, so it keeps turning while the work holds up
+ * everything else. Shown after `showAfterMs` (a quick start shows nothing); after `slowAfterMs` it says it's still going.
  */
-export function Loading({ title, detail, showAfterMs = 300, slowAfterMs = 12000 }: { title: string; detail?: string; showAfterMs?: number; slowAfterMs?: number }) {
+export function Loading({ title, detail, done = [], current, showAfterMs = 300, slowAfterMs = 12000 }: {
+  title: string; detail?: string; done?: string[]; current?: string | null; showAfterMs?: number; slowAfterMs?: number;
+}) {
   const [shown, setShown] = useState(showAfterMs <= 0);
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -149,13 +151,29 @@ export function Loading({ title, detail, showAfterMs = 300, slowAfterMs = 12000 
     const b = setTimeout(() => setSlow(true), slowAfterMs);
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [showAfterMs, slowAfterMs]);
-  if (!shown) return <View style={s.loading} />;
+  if (!shown) return <View style={s.loading} testID="loading" />;
   return (
-    <View style={s.loading} accessibilityRole="progressbar" accessibilityLabel={title}>
+    <View style={s.loading} testID="loading" accessibilityRole="progressbar" accessibilityLabel={current ?? title}>
       <Ionicons name="leaf-outline" size={48} color={colors.primary} />
       <Text style={type.title}>Healthiness Scanner</Text>
       <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: space.md }} />
       <Text style={[type.h, { textAlign: 'center' }]}>{title}</Text>
+      {(done.length > 0 || !!current) && (
+        <View style={s.steps}>
+          {done.map((d) => (
+            <View key={d} style={s.step}>
+              <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
+              <Text style={[type.small, { flex: 1 }]}>{d}</Text>
+            </View>
+          ))}
+          {!!current && (
+            <View style={s.step}>
+              <Ionicons name="ellipsis-horizontal-circle" size={18} color={colors.text} />
+              <Text style={[type.body, { flex: 1, fontWeight: '600' }]}>{current}…</Text>
+            </View>
+          )}
+        </View>
+      )}
       {detail && <Text style={[type.small, { textAlign: 'center' }]}>{detail}</Text>}
       {slow && <Text style={[type.small, { textAlign: 'center' }]}>Still working. This is normal on a first start; please keep the app open.</Text>}
     </View>
@@ -177,6 +195,8 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
 
 const s = StyleSheet.create({
   loading: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.sm },
+  steps: { alignSelf: 'stretch', gap: space.sm, marginVertical: space.md },
+  step: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, gap: space.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   dangerCard: { backgroundColor: colors.dangerSoft, borderColor: '#F1C7C2' },
   warnCard: { backgroundColor: colors.warnSoft, borderColor: '#F2D9AE' },

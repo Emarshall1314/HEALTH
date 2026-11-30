@@ -13,6 +13,7 @@ type R = Awaited<ReturnType<typeof renderRouter>>;
 const start = async (initialUrl = '/') => {
   const r = await renderRouter('./app', { initialUrl });
   await waitFor(() => expect(screen.toJSON()).toBeTruthy(), { timeout: 10000 });
+  await waitFor(() => expect(screen.queryByTestId('loading')).toBeNull(), { timeout: 10000 }); // start-up finished
   if (initialUrl === '/') await screen.findByText('Type it', {}, { timeout: 10000 });
   return r;
 };
@@ -579,11 +580,13 @@ describe('starting up', () => {
     db.execAsync = async (sql: string) => { await held; return realExec.call(db, sql); };
     try {
       await renderRouter('./app', { initialUrl: '/' });
-      expect(await screen.findByText('Getting the ingredient database ready…', {}, { timeout: 2000 })).toBeTruthy();
+      expect(await screen.findByText('Getting the app ready', {}, { timeout: 2000 })).toBeTruthy();
+      expect(screen.getByText('Unpacking the ingredient database')).toBeTruthy(); // done: ticked
+      expect(screen.getByText('Getting your saved data ready…')).toBeTruthy(); // now
       expect(screen.queryByText('Type it')).toBeNull();
       await act(async () => { release(); });
       await screen.findByText('Type it', {}, { timeout: 10000 });
-      expect(screen.queryByText('Getting the ingredient database ready…')).toBeNull();
+      expect(screen.queryByText('Getting the app ready')).toBeNull();
     } finally {
       db.execAsync = realExec;
     }
