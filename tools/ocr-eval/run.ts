@@ -15,7 +15,7 @@ import { parse } from '../../src/engine/parse';
 import type { MatchResult } from '../../src/engine/types';
 import { findRegion, linesOf, textInBox } from '../../src/scan/findRegion';
 import { fetchCached } from '../lib/fetch';
-import { fromVision, type VisionResponse } from '../../src/scan/vision';
+import { fromVision, type VisionResponse } from './vision';
 
 const args = process.argv.slice(2);
 const opt = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };

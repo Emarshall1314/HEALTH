@@ -1,37 +1,26 @@
-// Backup label readers, for when the phone's own reading is poor: Google Cloud Vision (your API key) and the AI you
-// set up (if it's allowed to read labels). Each reads the photo of the box you confirmed; the caller keeps whichever
-// reading recognises the most (src/scan/reread.ts). Nothing is sent anywhere unless you've set one up.
+// The backup label reader, for when the phone's own reading is poor: the AI you set up (if it's allowed to read
+// labels) reads the photo of the box you confirmed, and the caller keeps whichever reading recognises the most
+// (src/scan/reread.ts). Nothing is sent anywhere unless the AI is set up and switched on.
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import * as SecureStore from 'expo-secure-store';
 
 import { getSetting, setSetting } from '../data/db';
 import { activeLlmConfig } from '../lookup/llm/settings';
+import type { LlmConfig } from '../lookup/llm/types';
 import { transcribeImage, type ReadPurpose } from '../lookup/llm/transcribe';
-import { linesOf, textInBox } from './findRegion';
-import { googleVisionRead } from './vision';
 
-export type ReadBy = 'phone' | 'google' | 'ai';
-const VISION_KEY = 'google_vision_api_key';
-
-export async function saveVisionKey(key: string | null): Promise<void> {
-  if (key?.trim()) await SecureStore.setItemAsync(VISION_KEY, key.trim());
-  else await SecureStore.deleteItemAsync(VISION_KEY);
-}
-export const hasVisionKey = async () => !!(await SecureStore.getItemAsync(VISION_KEY));
+export type ReadBy = 'phone' | 'ai';
 
 /** Whether the AI may read label photos (on unless switched off; needs the AI set up too). */
 export const aiReadsLabels = (db: SQLiteDatabase) => getSetting(db, 'ai_reads_labels') !== '0';
 export const setAiReadsLabels = (db: SQLiteDatabase, on: boolean) => setSetting(db, 'ai_reads_labels', on ? '1' : '0');
 
-/** Which backup readers are set up. */
-export async function backupReaders(db: SQLiteDatabase): Promise<{ google: string | null; ai: Awaited<ReturnType<typeof activeLlmConfig>> }> {
-  const google = await SecureStore.getItemAsync(VISION_KEY).catch(() => null);
-  const ai = aiReadsLabels(db) ? await activeLlmConfig(db).catch(() => null) : null;
-  return { google: google || null, ai };
+/** The AI to read labels with, or null when it isn't set up or may not read labels. */
+export async function backupReader(db: SQLiteDatabase): Promise<LlmConfig | null> {
+  return aiReadsLabels(db) ? activeLlmConfig(db).catch(() => null) : null;
 }
 
-/** The photo as base64 JPEG, no longer than `maxSide` (Vision reads up to ~4000 px; AI models scale big photos down). */
+/** The photo as base64 JPEG, no longer than `maxSide` (AI models scale big photos down anyway). */
 async function asJpeg(uri: string, maxSide: number): Promise<string> {
   const ref = await ImageManipulator.manipulate(uri).renderAsync();
   let ctx = ImageManipulator.manipulate(uri);
@@ -42,21 +31,12 @@ async function asJpeg(uri: string, maxSide: number): Promise<string> {
   return saved.base64;
 }
 
-export interface BackupReading { text: string; by: Exclude<ReadBy, 'phone'>; error?: string }
+export interface BackupReading { text: string; error?: string }
 
-/** Read the photo with every backup reader that's set up (or just `only`). Failures come back with `error`. */
-export async function readWithBackups(db: SQLiteDatabase, uri: string, purpose: ReadPurpose, only?: 'google' | 'ai'): Promise<BackupReading[]> {
-  const { google, ai } = await backupReaders(db);
-  const jobs: Promise<BackupReading>[] = [];
-  if (google && only !== 'ai') {
-    jobs.push(asJpeg(uri, 3000).then(async (b64) => {
-      const r = await googleVisionRead(b64, google);
-      return { text: r ? textInBox(linesOf(r.blocks), { left: 0, top: 0, right: r.width, bottom: r.height }, r.width, r.height, purpose) : '', by: 'google' as const };
-    }).catch((e: Error) => ({ text: '', by: 'google' as const, error: e.message })));
-  }
-  if (ai && only !== 'google') {
-    jobs.push(asJpeg(uri, 1600).then(async (b64) => ({ text: await transcribeImage(ai, b64, purpose), by: 'ai' as const }))
-      .catch((e: Error) => ({ text: '', by: 'ai' as const, error: e.message })));
-  }
-  return Promise.all(jobs);
+/** The AI's reading of the photo ('' with `error` when it failed, or when no AI is set up). */
+export async function readWithBackup(db: SQLiteDatabase, uri: string, purpose: ReadPurpose): Promise<BackupReading> {
+  const ai = await backupReader(db);
+  if (!ai) return { text: '', error: 'No AI set up' };
+  return asJpeg(uri, 1600).then(async (b64) => ({ text: await transcribeImage(ai, b64, purpose) }))
+    .catch((e: Error) => ({ text: '', error: e.message }));
 }

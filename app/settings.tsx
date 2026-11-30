@@ -19,7 +19,7 @@ import { validateEvidence } from '../src/lookup/llm/validate';
 import { bumpDataVersion } from '../src/state/dataVersion';
 import { Button } from '../src/ui/Button';
 import { AvoidSettings } from '../src/ui/AvoidSettings';
-import { aiReadsLabels, hasVisionKey, saveVisionKey, setAiReadsLabels } from '../src/scan/backup';
+import { aiReadsLabels, setAiReadsLabels } from '../src/scan/backup';
 import { Card, Input, Pill, Row, Screen, SectionTitle } from '../src/ui/kit';
 import { colors, radius, space, type } from '../src/ui/theme';
 
@@ -40,11 +40,7 @@ export default function Settings() {
   const [dirty, setDirty] = useState(false);
   const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); setDirty(true); };
   const [updateStatus, setUpdateStatus] = useState('');
-  const [visionKey, setVisionKey] = useState('');
-  const [hasVision, setHasVision] = useState(false);
-  const [visionStatus, setVisionStatus] = useState('');
   const [aiReads, setAiReads] = useState(() => aiReadsLabels(db));
-  useEffect(() => { hasVisionKey().then(setHasVision).catch(() => {}); }, []);
   const [diets, setDietsState] = useState<string[]>(() => getDiets(db));
   const toggleDiet = (id: string) => {
     const next = diets.includes(id) ? diets.filter((d) => d !== id) : [...diets, id];
@@ -196,15 +192,7 @@ export default function Settings() {
       <View style={{ gap: space.sm }}>
         <SectionTitle>Backup label reader</SectionTitle>
         <Card>
-          <Text style={type.small}>{"When the phone can't read a label well (coloured, shiny or curved print, tiny text), the photo of the list is read again by Google Cloud Vision or your AI, and whichever reading recognises more ingredients is used."}</Text>
-          <Text style={styles.fieldLabel}>Google Cloud Vision API key</Text>
-          <Input style={styles.input} value={visionKey} onChangeText={setVisionKey} placeholder={hasVision ? 'Saved. Type to replace it.' : 'Paste your Cloud Vision key'} autoCapitalize="none" autoCorrect={false} secureTextEntry />
-          <Text style={type.small}>{"A key for the Cloud Vision API from Google Cloud. The first 1,000 photos a month are free. Kept in your phone's secure storage and sent only to Google."}</Text>
-          <View style={styles.buttons}>
-            <View style={{ flex: 1 }}><Button label="Save key" icon="save-outline" disabled={!visionKey.trim()} onPress={async () => { await saveVisionKey(visionKey); setVisionKey(''); setHasVision(true); setVisionStatus('Saved.'); }} /></View>
-            {hasVision && <View style={{ flex: 1 }}><Button label="Forget key" kind="secondary" onPress={async () => { await saveVisionKey(null); setHasVision(false); setVisionStatus('Key removed.'); }} /></View>}
-          </View>
-          {!!visionStatus && <Text style={styles.status}>{visionStatus}</Text>}
+          <Text style={type.small}>{"When the phone can't read a label well (coloured, shiny or curved print, tiny text), the photo of the list is read again by your AI, and whichever reading recognises more ingredients is used."}</Text>
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
               <Text style={type.h}>Let the AI read labels too</Text>

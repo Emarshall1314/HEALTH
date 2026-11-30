@@ -1,33 +1,8 @@
 import { transcribeImage } from '../../lookup/llm/transcribe';
 import { looksWeak } from '../reread';
-import { googleVisionRead } from '../vision';
 
 const reply = (body: unknown, status = 200) => jest.fn(async (_url: string, _init?: RequestInit) => ({ ok: status < 400, status, text: async () => JSON.stringify(body) })) as unknown as jest.Mock & typeof fetch;
 const sent = (f: jest.Mock) => ({ url: f.mock.calls[0][0] as string, init: f.mock.calls[0][1] as RequestInit, body: JSON.parse((f.mock.calls[0][1] as RequestInit).body as string) });
-
-// A Vision answer with one block of two lines.
-const sym = (t: string, x: number, y: number, br?: string) => ({ text: t, boundingBox: { vertices: [{ x, y }, { x: x + 10, y }, { x: x + 10, y: y + 20 }, { x, y: y + 20 }] }, ...(br && { property: { detectedBreak: { type: br } } }) });
-const word = (w: string, x: number, y: number, br: string) => ({ symbols: [...w].map((c, i) => sym(c, x + i * 10, y, i === w.length - 1 ? br : undefined)) });
-const VISION = { responses: [{ fullTextAnnotation: { text: 'Ingredients: Water,\nGlycerin.', pages: [{ width: 400, height: 200, blocks: [{ paragraphs: [{ words: [
-  word('Ingredients:', 0, 10, 'SPACE'), word('Water,', 130, 10, 'EOL_SURE_SPACE'), word('Glycerin.', 0, 40, 'LINE_BREAK'),
-] }] }] }] } }] };
-
-describe('Google Cloud Vision as the backup reader', () => {
-  it('sends the photo with the key in a header and reads the answer into lines', async () => {
-    const f = reply(VISION);
-    const r = await googleVisionRead('QUJD', 'k123', f);
-    const { url, init, body } = sent(f);
-    expect(url).toBe('https://vision.googleapis.com/v1/images:annotate');
-    expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('k123');
-    expect(body.requests[0]).toEqual({ image: { content: 'QUJD' }, features: [{ type: 'DOCUMENT_TEXT_DETECTION' }] });
-    expect(r!.blocks[0].lines.map((l) => l.text)).toEqual(['Ingredients: Water,', 'Glycerin.']);
-  });
-
-  it("reports Google's error (bad key, API not enabled)", async () => {
-    await expect(googleVisionRead('QUJD', 'bad', reply({ error: { message: 'API key not valid.' } }, 400))).rejects.toThrow('API key not valid.');
-    await expect(googleVisionRead('QUJD', 'k', reply({ responses: [{ error: { message: 'Bad image data.' } }] }))).rejects.toThrow('Bad image data.');
-  });
-});
 
 describe('the AI as the backup reader', () => {
   const cfg = (provider: 'anthropic' | 'openai' | 'gemini' | 'openai-compatible') => ({ provider, model: 'm1', apiKey: 'key', baseUrl: 'https://llm.example/v1' });

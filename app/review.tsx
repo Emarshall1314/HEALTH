@@ -7,15 +7,13 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { addLearnedSynonym, ingredientStore } from '../src/data/db';
 import { match } from '../src/engine/match';
-import { normalizeName } from '../src/engine/normalize';
 import { parse } from '../src/engine/parse';
 import type { MatchResult, UseType } from '../src/engine/types';
 import { bumpDataVersion, useDataVersion } from '../src/state/dataVersion';
 import { getDraft, updateDraft } from '../src/state/draft';
 import { Button } from '../src/ui/Button';
 import { languageSections } from '../src/engine/headings';
-import { backupReaders, readWithBackups } from '../src/scan/backup';
-import { labelReadingScore, pickReading } from '../src/scan/reread';
+import { backupReader, readWithBackup } from '../src/scan/backup';
 import { addLabelPhoto, goToResult, retake, useConfirmDiscard, usePreviousRoute } from '../src/ui/nav';
 import { Card, Ionicons, Notice, Pill, Screen, SectionTitle, Segmented } from '../src/ui/kit';
 import { colors, displayName, radius, space, type } from '../src/ui/theme';
@@ -46,27 +44,25 @@ export default function Review() {
     if ((d.textRev ?? 0) !== seenRev.current) { seenRev.current = d.textRev ?? 0; setText(d.text); }
   }, []));
   const addPhoto = () => { updateDraft({ text, useType }); addLabelPhoto(); };
-  // Backup readers (Google Cloud Vision, your AI): who read this text, and a button to have the box read again.
+  // The backup reader (your AI): who read this text, and a button to have the box read again.
   const [readBy, setReadBy] = useState(draft.readBy ?? 'phone');
-  const [backups, setBackups] = useState<{ google: boolean; ai: boolean }>({ google: false, ai: false });
+  const [hasBackup, setHasBackup] = useState(false);
   const [rereading, setRereading] = useState('');
   useEffect(() => {
     let alive = true;
-    if (draft.cropUri) backupReaders(db).then((b) => { if (alive) setBackups({ google: !!b.google, ai: !!b.ai }); }).catch(() => {});
+    if (draft.cropUri) backupReader(db).then((b) => { if (alive) setHasBackup(!!b); }).catch(() => {});
     return () => { alive = false; };
   }, [db, draft.cropUri]);
   const readAgain = async () => {
     if (!draft.cropUri) return;
     setRereading('Reading…');
-    const rs = await readWithBackups(db, draft.cropUri, 'label');
-    const best = pickReading(rs.map((r) => r.text), (t) => labelReadingScore(t, (n) => !!store.findExact(normalizeName(n))));
-    if (best.index < 0) { setRereading(`Couldn't read it: ${rs.map((r) => r.error).filter(Boolean).join('; ') || 'no text found'}`); return; }
-    setText(best.text);
-    setReadBy(rs[best.index].by);
-    updateDraft({ text: best.text, readBy: rs[best.index].by });
+    const r = await readWithBackup(db, draft.cropUri, 'label');
+    if (!r.text.trim()) { setRereading(`Couldn't read it: ${r.error ?? 'no text found'}`); return; }
+    setText(r.text);
+    setReadBy('ai');
+    updateDraft({ text: r.text, readBy: 'ai' });
     setRereading('');
   };
-  const backupName = backups.google ? 'Google' : 'your AI';
   const [useType, setUseType] = useState<UseType | null>(draft.useType);
   const settled = useSettled(text);
   const leave = useConfirmDiscard(text.trim() !== '' && (text !== draft.text || useType !== draft.useType), 'The ingredient list');
@@ -106,11 +102,11 @@ export default function Review() {
         )}
         {draft.method === 'label photo' && readBy !== 'phone' && (
           <Notice tone="info" icon="eye-outline">
-            {readBy === 'google' ? "Read by Google Cloud Vision (the phone's own reading was poor)." : "Read by your AI (the phone's own reading was poor). AI can misread too: check it against the label."}
+            {"Read by your AI (the phone's own reading was poor). AI can misread too: check it against the label."}
           </Notice>
         )}
-        {draft.method === 'label photo' && readBy === 'phone' && (backups.google || backups.ai) && (
-          <Button label={rereading === 'Reading…' ? 'Reading…' : `Read it again with ${backupName}`} kind="quiet" icon="eye-outline" disabled={rereading === 'Reading…'} onPress={readAgain} />
+        {draft.method === 'label photo' && readBy === 'phone' && hasBackup && (
+          <Button label={rereading === 'Reading…' ? 'Reading…' : 'Read it again with your AI'} kind="quiet" icon="eye-outline" disabled={rereading === 'Reading…'} onPress={readAgain} />
         )}
         {!!rereading && rereading !== 'Reading…' && <Text style={[type.small, { color: colors.danger }]}>{rereading}</Text>}
         {draft.method === 'label photo' && <Text style={type.small}>Fix anything the camera misread. Spelling slips are usually corrected for you.</Text>}

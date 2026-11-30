@@ -349,22 +349,20 @@ describe('label photo', () => {
 });
 
 describe('backup label reader', () => {
-  it('a garbled reading is read again by Google Cloud Vision when you have a key, and the review screen says so', async () => {
-    await jest.requireMock('expo-secure-store').setItemAsync('google_vision_api_key', 'k123');
+  it('a garbled reading is read again by your AI when it is set up, and the review screen says so', async () => {
+    const db = jest.requireMock('expo-sqlite').__testDb();
+    const set = (k: string, v: string) => db.runSync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)', k, v);
+    set('llm_enabled', '1'); set('llm_provider', 'anthropic'); set('llm_model_anthropic', 'm1');
+    await jest.requireMock('expo-secure-store').setItemAsync('llm_api_key_anthropic', 'k123');
     const ocr = jest.requireMock('@infinitered/react-native-mlkit-text-recognition').recognizeText as jest.Mock;
     const line = (text: string, top: number) => ({ text, frame: { left: 100, top, right: 900, bottom: top + 40 } });
     const lines = [line('Ingred1ents: Wter, Glyc3r1n,', 300), line('Cetaryl Alc0hol, Phen0xyethan0l.', 345)];
     ocr.mockReset();
     ocr.mockResolvedValueOnce({ text: lines.map((l) => l.text).join('\n'), blocks: [{ text: lines.map((l) => l.text).join('\n'), frame: { left: 100, top: 300, right: 900, bottom: 385 }, lines }] })
       .mockResolvedValue({ text: '', blocks: [] });
-    const sym = (t: string, x: number, y: number, br?: string) => ({ text: t, boundingBox: { vertices: [{ x, y }, { x: x + 10, y }, { x: x + 10, y: y + 20 }, { x, y: y + 20 }] }, ...(br && { property: { detectedBreak: { type: br } } }) });
-    const word = (w: string, x: number, y: number, br: string) => ({ symbols: [...w].map((c, i) => sym(c, x + i * 10, y, i === w.length - 1 ? br : undefined)) });
-    const vision = { responses: [{ fullTextAnnotation: { text: '', pages: [{ width: 1000, height: 600, blocks: [{ paragraphs: [{ words: [
-      word('Ingredients:', 0, 10, 'SPACE'), word('Water,', 130, 10, 'SPACE'), word('Glycerin,', 200, 10, 'EOL_SURE_SPACE'),
-      word('Cetearyl', 0, 40, 'SPACE'), word('Alcohol,', 90, 40, 'SPACE'), word('Phenoxyethanol.', 180, 40, 'LINE_BREAK'),
-    ] }] }] }] } }] };
+    const answer = { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Ingredients: Water, Glycerin, Cetearyl Alcohol, Phenoxyethanol.' }] };
     const realFetch = global.fetch;
-    const f = jest.fn(async (url: string) => (String(url).startsWith('https://vision.googleapis.com/') ? { ok: true, status: 200, text: async () => JSON.stringify(vision) } : Promise.reject(new Error('Network request failed'))));
+    const f = jest.fn(async (url: string) => (String(url).startsWith('https://api.anthropic.com/') ? { ok: true, status: 200, text: async () => JSON.stringify(answer) } : Promise.reject(new Error('Network request failed'))));
     global.fetch = f as unknown as typeof fetch;
     try {
       const r = await start();
@@ -374,12 +372,13 @@ describe('backup label reader', () => {
       await fireEvent(screen.getByTestId('crop-stage'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 560 } } });
       await press('Use this text');
       await waitFor(() => expect(r.getPathname()).toBe('/review'), { timeout: 10000 });
-      expect(f).toHaveBeenCalledWith('https://vision.googleapis.com/v1/images:annotate', expect.anything());
-      expect(screen.getByPlaceholderText(/Paste or type the ingredient list/).props.value).toBe('Ingredients: Water, Glycerin,\nCetearyl Alcohol, Phenoxyethanol.');
-      expect(screen.getByText(/Read by Google Cloud Vision/)).toBeTruthy();
+      expect(f).toHaveBeenCalledWith('https://api.anthropic.com/v1/messages', expect.anything());
+      expect(screen.getByPlaceholderText(/Paste or type the ingredient list/).props.value).toBe('Ingredients: Water, Glycerin, Cetearyl Alcohol, Phenoxyethanol.');
+      expect(screen.getByText(/Read by your AI/)).toBeTruthy();
     } finally {
       global.fetch = realFetch;
-      await jest.requireMock('expo-secure-store').deleteItemAsync('google_vision_api_key');
+      set('llm_enabled', '0');
+      await jest.requireMock('expo-secure-store').deleteItemAsync('llm_api_key_anthropic');
       ocr.mockReset();
       ocr.mockResolvedValue({ text: '', blocks: [] });
     }
@@ -400,7 +399,7 @@ describe('backup label reader', () => {
     await fireEvent(screen.getByTestId('crop-stage'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 560 } } });
     await press('Use this text');
     await waitFor(() => expect(r.getPathname()).toBe('/review'), { timeout: 10000 });
-    expect(f.mock.calls.filter(([u]) => /vision\.googleapis|anthropic|openai|generativelanguage/.test(String(u)))).toEqual([]);
+    expect(f.mock.calls.filter(([u]) => /anthropic|openai|generativelanguage/.test(String(u)))).toEqual([]);
     expect(screen.queryByText(/Read by/)).toBeNull();
     ocr.mockReset();
     ocr.mockResolvedValue({ text: '', blocks: [] });

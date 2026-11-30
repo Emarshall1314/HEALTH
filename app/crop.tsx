@@ -13,7 +13,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { ingredientStore } from '../src/data/db';
 import { normalizeName } from '../src/engine/normalize';
 import { mergeReadings } from '../src/scan/mergeText';
-import { backupReaders, readWithBackups, type ReadBy } from '../src/scan/backup';
+import { backupReader, readWithBackup, type ReadBy } from '../src/scan/backup';
 import { labelReadingScore, looksWeak, nutritionReadingScore, pickReading, rereadPlan } from '../src/scan/reread';
 import { getDraft, updateDraft } from '../src/state/draft';
 import { goToReview } from '../src/ui/nav';
@@ -123,16 +123,13 @@ export default function Crop() {
       const score = purpose === 'nutrition' ? nutritionReadingScore : (t: string) => labelReadingScore(t, isKnown);
       let text = pickReading([first, closer], score).text;
       let readBy: ReadBy = 'phone';
-      // Still poor (coloured, curved, tiny print): try the backup readers you've set up, and keep the best reading.
-      if (cropUri && looksWeak(text, purpose, isKnown)) {
-        const { google, ai } = await backupReaders(db);
-        if (google || ai) {
-          if (!mounted.current) return;
-          setStage(google ? 'Reading it with Google…' : 'Reading it with your AI…');
-          const backups = await readWithBackups(db, cropUri, purpose);
-          const best = pickReading([text, ...backups.map((b) => b.text)], score);
-          if (best.index > 0) { text = best.text; readBy = backups[best.index - 1].by; }
-        }
+      // Still poor (coloured, curved, tiny print): have your AI read it too (if set up), and keep the better reading.
+      if (cropUri && looksWeak(text, purpose, isKnown) && (await backupReader(db))) {
+        if (!mounted.current) return;
+        setStage('Reading it with your AI…');
+        const backup = await readWithBackup(db, cropUri, purpose);
+        const best = pickReading([text, backup.text], score);
+        if (best.index > 0) { text = best.text; readBy = 'ai'; }
       }
       if (!mounted.current) return;
       if (!text.trim()) throw new Error('No text found in the box. Try again closer, flatter, with more light.');
