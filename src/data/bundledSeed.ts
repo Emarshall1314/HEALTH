@@ -8,9 +8,10 @@ import { applyDiff, makeDiff } from './seedDiff';
 
 const TEMP = 'seed-bundled.db';
 
-export async function mergeBundledSeed(db: SQLiteDatabase): Promise<boolean> {
+export async function mergeBundledSeed(db: SQLiteDatabase, onStart?: () => void | Promise<void>): Promise<boolean> {
   const current = db.getFirstSync<{ value: string }>("SELECT value FROM meta WHERE key = 'seed_version'")?.value ?? '';
   if (!(BUNDLED_SEED_VERSION > current)) return false; // versions are sortable UTC stamps
+  await onStart?.(); // e.g. tell the user: the merge below holds the app up for a while
   // importDatabaseFromAssetAsync is the same copy SQLiteProvider uses for assetSource.
   await importDatabaseFromAssetAsync(TEMP, { assetId: require('../../assets/seed.db'), forceOverwrite: true });
   const bundled = openDatabaseSync(TEMP);

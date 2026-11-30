@@ -1,8 +1,11 @@
 // The real app (app/ routes, root layout, the shipped database) driven the way a person would use it.
 // Native modules are stand-ins (setup.tsx); the network is offline unless a test routes it.
 import { router } from 'expo-router';
+import { render } from '@testing-library/react-native';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Alert, type AlertButton } from 'react-native';
+
+import { Loading } from '../ui/kit';
 
 jest.setTimeout(30000);
 
@@ -547,5 +550,42 @@ describe('a barcode that only has your own earlier label photo', () => {
     await press('Save');
     expect(await screen.findByText('Bulgogi marinade')).toBeTruthy();
     expect(db.getFirstSync("SELECT name FROM products WHERE barcode = '0776703888886'")).toEqual({ name: 'Bulgogi marinade' });
+  });
+});
+
+describe('starting up', () => {
+  it('the loading screen says what is happening (after a moment, so quick starts show nothing) and that it is still working', async () => {
+    jest.useFakeTimers();
+    try {
+      await render(<Loading title="Getting the ingredient database ready…" detail="The first start takes a little while." />);
+      expect(screen.queryByText('Getting the ingredient database ready…')).toBeNull();
+      await act(async () => { jest.advanceTimersByTime(300); });
+      expect(screen.getByText('Getting the ingredient database ready…')).toBeTruthy();
+      expect(screen.getByText('The first start takes a little while.')).toBeTruthy();
+      expect(screen.queryByText(/Still working/)).toBeNull();
+      await act(async () => { jest.advanceTimersByTime(12000); });
+      expect(screen.getByText(/Still working/)).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('the app shows the loading screen until the database is ready, then the Scan screen only', async () => {
+    // Hold the database setup until we say so, as a slow first start does.
+    const db = jest.requireMock('expo-sqlite').__testDb();
+    const realExec = db.execAsync;
+    let release = () => {};
+    const held = new Promise<void>((r) => { release = r; });
+    db.execAsync = async (sql: string) => { await held; return realExec.call(db, sql); };
+    try {
+      await renderRouter('./app', { initialUrl: '/' });
+      expect(await screen.findByText('Getting the ingredient database ready…', {}, { timeout: 2000 })).toBeTruthy();
+      expect(screen.queryByText('Type it')).toBeNull();
+      await act(async () => { release(); });
+      await screen.findByText('Type it', {}, { timeout: 10000 });
+      expect(screen.queryByText('Getting the ingredient database ready…')).toBeNull();
+    } finally {
+      db.execAsync = realExec;
+    }
   });
 });

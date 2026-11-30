@@ -102,4 +102,6 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   wins and the review screen says when the AI read it. Nothing is sent without the AI set up. No Google Cloud Vision
   (the owner doesn't want it); tools/ocr-eval/vision.ts only converts Open Food Facts' stored Vision readings. Test data: `npm run ocr:sample -- --source obf` adds cosmetics (Open Beauty Facts).
 - Screen-level crashes show app/_layout.tsx ErrorBoundary (message + stack) instead of closing the app.
+- Start-up: app/_layout.tsx shows kit Loading while the database is copied (first start) or a bundled update is merged
+  (mergeBundledSeed onStart); it appears after 300 ms so quick starts show nothing, and says "still working" after 12 s.
 - "Don't use" on an AI entry (setEntryUsed) sticks: it is never refreshed or re-created; "Use again" undoes it.

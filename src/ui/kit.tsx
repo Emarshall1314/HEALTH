@@ -1,7 +1,7 @@
 // Shared building blocks so every screen looks the same.
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps, ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 
 import { colors, radius, space, type } from './theme';
 
@@ -136,6 +136,32 @@ export function Empty({ icon, title, children }: { icon: IconName; title: string
   );
 }
 
+/**
+ * Full-screen wait with a spinner, for work the app can't be used during (setting up the database). The spinner is
+ * native, so it keeps turning while the work holds up everything else. Shown after `showAfterMs` (a quick start shows
+ * nothing); after `slowAfterMs` it says it's still going.
+ */
+export function Loading({ title, detail, showAfterMs = 300, slowAfterMs = 12000 }: { title: string; detail?: string; showAfterMs?: number; slowAfterMs?: number }) {
+  const [shown, setShown] = useState(showAfterMs <= 0);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const a = setTimeout(() => setShown(true), showAfterMs); // quick starts don't flash the message
+    const b = setTimeout(() => setSlow(true), slowAfterMs);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [showAfterMs, slowAfterMs]);
+  if (!shown) return <View style={s.loading} />;
+  return (
+    <View style={s.loading} accessibilityRole="progressbar" accessibilityLabel={title}>
+      <Ionicons name="leaf-outline" size={48} color={colors.primary} />
+      <Text style={type.title}>Healthiness Scanner</Text>
+      <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: space.md }} />
+      <Text style={[type.h, { textAlign: 'center' }]}>{title}</Text>
+      {detail && <Text style={[type.small, { textAlign: 'center' }]}>{detail}</Text>}
+      {slow && <Text style={[type.small, { textAlign: 'center' }]}>Still working. This is normal on a first start; please keep the app open.</Text>}
+    </View>
+  );
+}
+
 /** Bottom sheet for quick details. */
 export function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
   return (
@@ -150,6 +176,7 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
 }
 
 const s = StyleSheet.create({
+  loading: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.sm },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, gap: space.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   dangerCard: { backgroundColor: colors.dangerSoft, borderColor: '#F1C7C2' },
   warnCard: { backgroundColor: colors.warnSoft, borderColor: '#F2D9AE' },
