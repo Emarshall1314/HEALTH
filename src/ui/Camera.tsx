@@ -65,7 +65,7 @@ export function Camera({ initialMode = 'barcode', step = false, append = false }
     try {
       while (bursting.current && shots.length < BURST_MAX && camera.current) {
         const t0 = Date.now();
-        const pic = await camera.current.takePictureAsync({ quality: 0.85 });
+        const pic = await camera.current.takePictureAsync({ quality: 0.85, shutterSound: false });
         if (pic) { shots.push({ uri: pic.uri, w: pic.width, h: pic.height }); setBurstCount(shots.length); }
         const wait = BURST_GAP_MS - (Date.now() - t0);
         if (wait > 0 && bursting.current) {
@@ -93,7 +93,7 @@ export function Camera({ initialMode = 'barcode', step = false, append = false }
     setBusy(true);
     try {
       // A still photo (not live frames) so the whole label can be read and the list found in it.
-      const pic = await camera.current.takePictureAsync({ quality: 0.9 });
+      const pic = await camera.current.takePictureAsync({ quality: 0.9, shutterSound: false });
       if (!pic) return;
       // A new scan starts here; a photo step leaves the scan as it is until the photo is actually used (back out and nothing changed).
       if (mode === 'label' && !step) resetDraft({ method: 'label photo' });

@@ -1,5 +1,6 @@
 // The photo with a box around the ingredient list (or nutrition table), found automatically from
-// on-device OCR of the whole photo. Drag the box or its corners if it's off, then use the text inside.
+// on-device OCR of the whole photo. Drag the box or its corners if it's off, then use the text inside
+// (read a second time, closer, from just the box: src/scan/reread.ts).
 import { recognizeText, type Text as OcrText } from '@infinitered/react-native-mlkit-text-recognition';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -12,6 +13,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { ingredientStore } from '../src/data/db';
 import { normalizeName } from '../src/engine/normalize';
 import { mergeReadings } from '../src/scan/mergeText';
+import { labelReadingScore, nutritionReadingScore, pickReading, rereadPlan } from '../src/scan/reread';
 import { getDraft, updateDraft } from '../src/state/draft';
 import { goToReview } from '../src/ui/nav';
 import { Button } from '../src/ui/Button';
@@ -95,16 +97,26 @@ export default function Crop() {
     setError('');
     try {
       const box = toImage(st.r, st.f);
-      let text = ocr ? textInBox(ocr.blocks.flatMap((b) => b.lines.map((l) => ({ text: l.text, frame: l.frame }))), box) : '';
-      if (!text.trim()) {
-        // No whole-photo read (or nothing inside the box): crop and read just the box.
-        const crop = { originX: Math.max(0, Math.round(box.left)), originY: Math.max(0, Math.round(box.top)), width: Math.round(box.right - box.left), height: Math.round(box.bottom - box.top) };
-        crop.width = Math.min(crop.width, imgW - crop.originX);
-        crop.height = Math.min(crop.height, imgH - crop.originY);
-        const ref = await ImageManipulator.manipulate(uri).crop(crop).renderAsync();
-        const saved = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.95 });
-        text = (await recognizeText(saved.uri)).text;
+      const lines = ocr ? ocr.blocks.flatMap((b) => b.lines.map((l) => ({ text: l.text, frame: l.frame }))) : [];
+      const first = textInBox(lines, box);
+      // A closer read of just the box, from the full-size photo, enlarged when the print is small: it often gets
+      // coloured, condensed or tiny print the whole-photo read missed. The better of the two readings is used.
+      let closer = '';
+      const inBox = lines.filter((l) => { const cy = (l.frame.top + l.frame.bottom) / 2; return cy >= box.top && cy <= box.bottom; });
+      const plan = rereadPlan(box, imgW, imgH, inBox.map((l) => l.frame.bottom - l.frame.top));
+      if (plan) {
+        try {
+          let ctx = ImageManipulator.manipulate(uri).crop({ originX: plan.originX, originY: plan.originY, width: plan.width, height: plan.height });
+          if (plan.scale > 1) ctx = ctx.resize({ width: Math.round(plan.width * plan.scale) });
+          const saved = await (await ctx.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.95 });
+          closer = (await recognizeText(saved.uri)).text;
+        } catch {
+          closer = ''; // the first reading still stands
+        }
       }
+      const store = ingredientStore(db);
+      const isKnown = (name: string) => !!store.findExact(normalizeName(name));
+      const text = pickReading([first, closer], purpose === 'nutrition' ? nutritionReadingScore : (t) => labelReadingScore(t, isKnown)).text;
       if (!mounted.current) return;
       if (!text.trim()) throw new Error('No text found in the box. Try again closer, flatter, with more light.');
       if (purpose === 'nutrition') {
@@ -113,9 +125,8 @@ export default function Crop() {
       } else {
         if (append === '1') {
           // Another side of the same bottle: join it to what the check screen has, keeping the complete readings.
-          const store = ingredientStore(db);
           const d = getDraft();
-          const merged = mergeReadings(d.text, text, (name) => !!store.findExact(normalizeName(name)));
+          const merged = mergeReadings(d.text, text, isKnown);
           updateDraft({ text: merged.text, photos: (d.photos ?? 1) + 1, lastJoin: { added: merged.added, improved: merged.improved }, textRev: (d.textRev ?? 0) + 1 });
           goToReview();
         } else {

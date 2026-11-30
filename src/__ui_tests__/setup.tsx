@@ -27,18 +27,19 @@ jest.mock('expo-sqlite', () => {
 // ---- camera and OCR ----
 jest.mock('expo-camera', () => {
   const React = require('react');
+  const takePicture = jest.fn(async () => ({ uri: 'file:///photo.jpg', width: 1000, height: 1400 }));
   const { View } = require('react-native');
   const CameraView = React.forwardRef(function CameraView(props: object, ref: React.Ref<unknown>) {
-    React.useImperativeHandle(ref, () => ({ takePictureAsync: async () => ({ uri: 'file:///photo.jpg', width: 1000, height: 1400 }) }));
+    React.useImperativeHandle(ref, () => ({ takePictureAsync: takePicture }));
     return React.createElement(View, { testID: 'camera', ...props });
   });
-  return { CameraView, useCameraPermissions: () => [{ granted: true }, jest.fn()] };
+  return { CameraView, useCameraPermissions: () => [{ granted: true }, jest.fn()], __takePicture: takePicture };
 });
 jest.mock('@infinitered/react-native-mlkit-text-recognition', () => ({ recognizeText: jest.fn(async () => ({ text: '', blocks: [] })) }));
-jest.mock('expo-image-manipulator', () => ({
-  ImageManipulator: { manipulate: () => ({ crop: () => ({ renderAsync: async () => ({ saveAsync: async () => ({ uri: 'file:///crop.jpg' }) }) }) }) },
-  SaveFormat: { JPEG: 'jpeg' },
-}));
+jest.mock('expo-image-manipulator', () => {
+  const ctx = { crop: () => ctx, resize: () => ctx, renderAsync: async () => ({ saveAsync: async () => ({ uri: 'file:///crop.jpg' }) }) };
+  return { ImageManipulator: { manipulate: () => ctx }, SaveFormat: { JPEG: 'jpeg' } };
+});
 
 // ---- secure storage, files, sharing ----
 jest.mock('expo-secure-store', () => {

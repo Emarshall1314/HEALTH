@@ -325,6 +325,27 @@ describe('label photo', () => {
     await waitFor(() => expect(r.getPathname()).toBe('/result'));
     expect(screen.getByText(/From your label photo/)).toBeTruthy();
   });
+
+  it('photos are taken silently, and a closer read of the box wins when the whole-photo read was garbled', async () => {
+    const ocr = jest.requireMock('@infinitered/react-native-mlkit-text-recognition').recognizeText as jest.Mock;
+    const line = (text: string, top: number) => ({ text, frame: { left: 100, top, right: 900, bottom: top + 12 } });
+    const lines = [line('Ingred1ents: Wter, Glyc3r1n,', 300), line('Cetaryl Alc0hol, Phen0xyethan0l.', 314)];
+    const whole = { text: lines.map((l) => l.text).join('\n'), blocks: [{ text: lines.map((l) => l.text).join('\n'), frame: { left: 100, top: 300, right: 900, bottom: 326 }, lines }] };
+    ocr.mockReset();
+    ocr.mockResolvedValueOnce(whole).mockResolvedValueOnce({ text: 'Ingredients: Water, Glycerin,\nCetearyl Alcohol, Phenoxyethanol.', blocks: [] });
+    const r = await start();
+    await press('Label photo');
+    await fireEvent.press(screen.getByLabelText('Take photo'));
+    expect(jest.requireMock('expo-camera').__takePicture).toHaveBeenLastCalledWith(expect.objectContaining({ shutterSound: false }));
+    await waitFor(() => expect(r.getPathname()).toBe('/crop'));
+    await fireEvent(screen.getByTestId('crop-stage'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 560 } } });
+    await press('Use this text');
+    await waitFor(() => expect(r.getPathname()).toBe('/review'), { timeout: 10000 });
+    expect(ocr).toHaveBeenLastCalledWith('file:///crop.jpg');
+    expect(screen.getByPlaceholderText(/Paste or type the ingredient list/).props.value).toBe('Ingredients: Water, Glycerin,\nCetearyl Alcohol, Phenoxyethanol.');
+    ocr.mockReset();
+    ocr.mockResolvedValue({ text: '', blocks: [] });
+  });
 });
 
 describe('more of the result screen', () => {
@@ -380,8 +401,11 @@ describe('rounded bottle: two photos joined', () => {
       const ls = lines.map((text, k) => ({ text, frame: { left: 100, top: 300 + k * 45, right: 900, bottom: 340 + k * 45 } }));
       return { text: lines.join('\n'), blocks: [{ text: lines.join('\n'), frame: { left: 100, top: 300, right: 900, bottom: 340 + lines.length * 45 }, lines: ls }] };
     };
+    const nothing = { text: '', blocks: [] }; // the closer read of each box finds nothing better
     ocr.mockResolvedValueOnce(reading(['Pleiende håndkrem. Ingredi', 'ua, Coco-Caprylate/Caprate, Mangifera ndica Seed &', 'Bcerin, Glyceryl Stearate, Parfum, Rosa Ca', 'Bed Oil, Tocopherol, Limonene, Ger', 'tonellol, Citral.']))
-      .mockResolvedValueOnce(reading(['håndkrem. Ingredients:', 'Caprylate/Caprate, Mangifera Indica Seed Butter,', 'Stearate, Parfum, Rosa Canina Fruit Oil,', 'Tocopherol, Limonene, Geraniol, Citronellol,', 'Citral.']));
+      .mockResolvedValueOnce(nothing)
+      .mockResolvedValueOnce(reading(['håndkrem. Ingredients:', 'Caprylate/Caprate, Mangifera Indica Seed Butter,', 'Stearate, Parfum, Rosa Canina Fruit Oil,', 'Tocopherol, Limonene, Geraniol, Citronellol,', 'Citral.']))
+      .mockResolvedValueOnce(nothing);
     const r = await start();
     await press('Label photo');
     await fireEvent.press(screen.getByLabelText('Take photo'));
