@@ -125,7 +125,18 @@ export class Seed {
     this.refs.push({ ...r, cas: r.cas.map((c) => extractCas(c)).filter((c): c is string => !!c), names: r.names.filter((n) => n.trim().length > 2) });
   }
 
+  /** Other entries for the same substance (same CAS): "Amaranth" (E123, food) and "CI 16185" (cosmetics). */
+  private twins(id: string): string[] {
+    const cas = this.ingredients.get(id)?.cas_number;
+    return cas ? [...this.ingredients.values()].filter((i) => i.id !== id && i.cas_number === cas).map((i) => i.id) : [];
+  }
+
+  /** A flag for an ingredient, and for its twins (same CAS). */
   addFlag(f: Flag) {
+    for (const id of [f.ingredient_id, ...this.twins(f.ingredient_id)]) this.addFlagOnce({ ...f, ingredient_id: id });
+  }
+
+  private addFlagOnce(f: Flag) {
     const dup = this.flags.find(
       (x) => x.ingredient_id === f.ingredient_id && x.authority === f.authority &&
         x.classification === f.classification && x.route === f.route,
@@ -135,6 +146,10 @@ export class Seed {
 
   /** One row per ingredient/market/use. A ban beats a restriction beats an allowance. */
   addMarket(m: MarketStatus) {
+    for (const id of [m.ingredient_id, ...this.twins(m.ingredient_id)]) this.addMarketOnce({ ...m, ingredient_id: id });
+  }
+
+  private addMarketOnce(m: MarketStatus) {
     const rank = { allowed: 0, restricted: 1, 'phasing out': 2, banned: 3 } as const;
     const i = this.market.findIndex((x) => x.ingredient_id === m.ingredient_id && x.market === m.market && x.use === m.use);
     if (i < 0) this.market.push(m);

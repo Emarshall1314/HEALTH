@@ -114,13 +114,23 @@ const tagSlug = (tag: string) => tag.replace(/^[a-z]{2}:/, '');
 const first = (v?: Lang) => (v ? (v.en ?? Object.values(v)[0]) : undefined);
 const cleanAdditiveName = (n: string) => n.replace(/^e\s?\d{3,4}[a-z]*\s*[-–]\s*/i, '').trim();
 
-/** Every name and synonym in the kept languages. A foreign name under 3 letters is skipped ("so" is Hungarian for salt). */
+const keep = ([l, n]: [string, string]) => KEEP_LANGS.includes(l) && (l === 'en' || normalizeName(n).replace(/[^\p{L}\d]/gu, '').length >= 3);
+
+/** The entry's name in each kept language. A foreign name under 3 letters is skipped ("so" is Hungarian for salt). */
 function names(entry: TaxEntry): [string, string][] {
-  const out: [string, string][] = [];
-  for (const [l, n] of Object.entries(entry.name ?? {})) if (KEEP_LANGS.includes(l)) out.push([l, n]);
-  for (const [l, ns] of Object.entries(entry.synonyms ?? {})) if (KEEP_LANGS.includes(l)) for (const n of ns) out.push([l, n]);
-  return out.filter(([l, n]) => l === 'en' || normalizeName(n).replace(/[^\p{L}\d]/gu, '').length >= 3);
+  return Object.entries(entry.name ?? {}).filter(keep);
 }
+
+/** The entry's synonym lists in the kept languages. */
+function synonymList(entry: TaxEntry): [string, string][] {
+  return Object.entries(entry.synonyms ?? {}).flatMap(([l, ns]) => ns.map((n): [string, string] => [l, n])).filter(keep);
+}
+
+/**
+ * Synonyms are added after every entry exists: an entry is merged into another with the same name, and a synonym list
+ * ("fatty acids: stearic acid, lauric acid ...") must not swallow entries of their own (lauric acid).
+ */
+const later: { tax: Taxonomy; tag: string; id: string; type: 'common' | 'INCI'; additive?: boolean }[] = [];
 
 const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\d]+/gu, '-').replace(/^-|-$/g, '');
 
@@ -128,7 +138,7 @@ const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u
 function tagIndex(tax: Taxonomy): (tag: string) => string | undefined {
   const bySlug = new Map<string, string>();
   for (const [tag, e] of Object.entries(tax)) {
-    for (const [, n] of names(e)) if (!bySlug.has(slug(n))) bySlug.set(slug(n), tag);
+    for (const [, n] of [...names(e), ...synonymList(e)]) if (!bySlug.has(slug(n))) bySlug.set(slug(n), tag);
     if (!bySlug.has(tagSlug(tag))) bySlug.set(tagSlug(tag), tag);
   }
   return (tag) => (tax[tag] ? tag : bySlug.get(tagSlug(tag)));
@@ -184,6 +194,7 @@ export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
     }));
     seed.addSynonym(eNumber, ing.id, 'E-number');
     for (const [lang, n] of names(e)) seed.addSynonym(cleanAdditiveName(n), ing.id, lang === 'en' ? 'common' : 'other-language', lang);
+    later.push({ tax: offAdd, tag, id: ing.id, type: 'common', additive: true });
   }
 
   // ---- food ingredients: top N by use ----
@@ -211,6 +222,7 @@ export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
       undisclosed_mixture: UNDISCLOSED.has(tag) || undefined,
     }));
     for (const [lang, n] of names(e)) seed.addSynonym(n, ing.id, lang === 'en' ? 'common' : 'other-language', lang);
+    later.push({ tax: offIng, tag, id: ing.id, type: 'common' });
   }
 
   // ---- personal-care ingredients: top N by use ----
@@ -231,6 +243,7 @@ export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
       undisclosed_mixture: UNDISCLOSED.has(tag) || undefined,
     }));
     for (const [lang, n] of names(e)) seed.addSynonym(n, ing.id, lang === 'en' ? 'INCI' : 'other-language', lang);
+    later.push({ tax: obfIng, tag, id: ing.id, type: 'INCI' });
   }
 
   // ---- personal-care names in common use that the taxonomy lacks ("Aloe Barbadensis Leaf Juice", "Coco-Glucoside") ----
@@ -251,11 +264,13 @@ export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
     added++;
   }
   if (obfExport) console.log(`  OBF: ${added} names in common use added that the taxonomy lacks`);
-  // The full taxonomy files carry the synonym lists; the API is only needed for the older files.
-  if (!Object.values(offIng).some((e) => e.synonyms)) {
-    await offSynonyms(seed, 'ingredients', foodTags);
-    await offSynonyms(seed, 'additives', Object.keys(offAdd).filter((t) => offAdd[t].e_number));
+  // Synonym lists: the full taxonomy files, then the API's (it has a few more English and French spellings, e.g.
+  // "FD&C Red No. 2"; cached after the first build).
+  for (const x of later) {
+    for (const [lang, n] of synonymList(x.tax[x.tag])) seed.addSynonym(x.additive ? cleanAdditiveName(n) : n, x.id, lang === 'en' ? x.type : 'other-language', lang);
   }
+  await offSynonyms(seed, 'ingredients', foodTags);
+  await offSynonyms(seed, 'additives', Object.keys(offAdd).filter((t) => offAdd[t].e_number));
   // Some additives are named only by their code in the taxonomy ("E924"). Use the longest English synonym instead.
   for (const ing of seed.ingredients.values()) {
     if (!/^e\s?\d/i.test(ing.canonical_name)) continue;

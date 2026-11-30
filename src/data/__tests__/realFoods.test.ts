@@ -132,9 +132,9 @@ describe('personal care is judged on more than hazard listings', () => {
     expect(s.cosmetic!.homeRestricted).toEqual(['Aluminum Chlorohydrate']);
     expect(s.headline).toMatch(/5 fragrance allergens/);
   });
-  it('shows pack (INCI) names: propylene glycol, fragrance', () => {
+  it('shows pack (INCI) names: propylene glycol, parfum', () => {
     const names = score(ANTIPERSPIRANT, 'leave-on').items.map((i) => i.score?.name);
-    expect(names).toEqual(expect.arrayContaining(['Propylene Glycol', 'Fragrance']));
+    expect(names).toEqual(expect.arrayContaining(['Propylene Glycol', 'Parfum']));
   });
   it('a simple shea butter cream stays Great', () => {
     expect(score('Aqua, Butyrospermum Parkii Butter, Glycerin, Cetearyl Alcohol, Tocopherol', 'leave-on').band).toBe('great');

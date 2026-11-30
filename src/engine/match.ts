@@ -160,7 +160,7 @@ export function matchOne(item: ParsedItem, store: IngredientStore, rubric: Rubri
 /**
  * A suggestion (never a silent match) for a name whose first letters, or a stray fragment before it, were lost at
  * the edge of the photo: complete the first word from the end of a known word (one slip allowed), and only accept
- * it when the completed name is a known ingredient and the completion is unique.
+ * it when the completed name is a known ingredient and the completion is unique among those losing the fewest letters.
  */
 export function edgeClipGuess(key: string, store: IngredientStore): { ing: Ingredient; as: string } | null {
   const words = key.split(' ').filter(Boolean);
@@ -169,17 +169,22 @@ export function edgeClipGuess(key: string, store: IngredientStore): { ing: Ingre
   for (const ws of starts) {
     const [first, ...rest] = ws;
     if (!first || first.length < 3) continue;
-    const found = new Map<string, { ing: Ingredient; as: string }>();
+    // By how many letters were lost: the fewest is the likeliest ("bcerin": glycerin, not diglycerin).
+    const byLost = new Map<number, Map<string, { ing: Ingredient; as: string }>>();
     for (const v of vocab) {
       if (v.length <= first.length || v.length > first.length + 4) continue;
       const tail = v.slice(v.length - first.length);
       if (tail !== first && (first.length < 5 || editDistance(first, tail, 1) > 1)) continue;
       const name = [v, ...rest].join(' ');
       const ing = store.findExact(name);
-      if (ing) found.set(ing.id, { ing, as: name });
-      if (found.size > 1) break;
+      if (!ing) continue;
+      const lost = v.length - first.length;
+      const found = byLost.get(lost) ?? new Map<string, { ing: Ingredient; as: string }>();
+      found.set(ing.id, { ing, as: name });
+      byLost.set(lost, found);
     }
-    if (found.size === 1) return [...found.values()][0];
+    const fewest = [...byLost.keys()].sort((a, b) => a - b)[0];
+    if (fewest !== undefined && byLost.get(fewest)!.size === 1) return [...byLost.get(fewest)!.values()][0];
   }
   return null;
 }
