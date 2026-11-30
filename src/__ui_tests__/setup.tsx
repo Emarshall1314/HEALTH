@@ -37,7 +37,7 @@ jest.mock('expo-camera', () => {
 });
 jest.mock('@infinitered/react-native-mlkit-text-recognition', () => ({ recognizeText: jest.fn(async () => ({ text: '', blocks: [] })) }));
 jest.mock('expo-image-manipulator', () => {
-  const ctx = { crop: () => ctx, resize: () => ctx, renderAsync: async () => ({ saveAsync: async () => ({ uri: 'file:///crop.jpg' }) }) };
+  const ctx = { crop: () => ctx, resize: () => ctx, renderAsync: async () => ({ width: 1000, height: 600, saveAsync: async (o?: { base64?: boolean }) => ({ uri: 'file:///crop.jpg', ...(o?.base64 && { base64: 'QUJD' }) }) }) };
   return { ImageManipulator: { manipulate: () => ctx }, SaveFormat: { JPEG: 'jpeg' } };
 });
 

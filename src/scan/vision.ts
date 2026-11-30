@@ -1,7 +1,7 @@
-// Google Cloud Vision results (Open Food Facts keeps one for every photo) turned into the shape the phone's
+// Google Cloud Vision results (the app's backup reader; Open Food Facts keeps one for every photo) turned into the shape the phone's
 // text reader gives: blocks of lines, each with its text and an upright box. Pure.
-import type { BurstReading } from '../../src/scan/burst';
-import type { Box } from '../../src/scan/findRegion';
+import type { BurstReading } from './burst';
+import type { Box } from './findRegion';
 
 type V = { x?: number; y?: number };
 interface Sym { text: string; boundingBox?: { vertices: V[] }; property?: { detectedBreak?: { type: string } } }
@@ -48,4 +48,19 @@ export function fromVision(v: VisionResponse): BurstReading | null {
     blocks.push({ text: lines.map((l) => l.text).join('\n'), frame: lines.map((l) => l.frame).reduce<Box | null>((a, f) => join(a, f), null)!, lines });
   }
   return { blocks, width: page.width, height: page.height };
+}
+
+/** Google Cloud Vision's reading of a photo (JPEG, base64) with your API key. Null when it found no text. */
+export async function googleVisionRead(jpegBase64: string, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<BurstReading | null> {
+  const res = await fetchImpl('https://vision.googleapis.com/v1/images:annotate', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify({ requests: [{ image: { content: jpegBase64 }, features: [{ type: 'DOCUMENT_TEXT_DETECTION' }] }] }),
+  });
+  const text = await res.text();
+  let body: VisionResponse & { error?: { message?: string }; responses?: { error?: { message?: string } }[] };
+  try { body = JSON.parse(text); } catch { throw new Error(`Google Vision: ${res.status}`); }
+  const err = body.error?.message ?? body.responses?.[0]?.error?.message;
+  if (!res.ok || err) throw new Error(`Google Vision: ${err ?? res.status}`);
+  return fromVision(body);
 }

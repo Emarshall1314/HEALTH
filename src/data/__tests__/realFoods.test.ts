@@ -230,6 +230,17 @@ describe('commas the reader dropped, real database', () => {
     expect(leafNames('Ingredients: tea (water, citric acid natural flavors)')).toEqual(['water', 'citric acid', 'natural flavors']);
   });
 
+  it('an INCI list whose dots the reader dropped is split, brackets staying with their name', () => {
+    expect(leafNames('Ingredients: aqua (water) sodium laureth sulfate glycerin cocamidopropyl betaine parfum (fragrance) sodium chloride'))
+      .toEqual(['water', 'sodium laureth sulfate', 'glycerin', 'cocamidopropyl betaine', 'parfum', 'sodium chloride']);
+  });
+
+  it('a misread word in a long run is left as one unknown piece; glue words are dropped', () => {
+    expect(leafNames('Ingredients: aqua sodium laureth sulfate g din cocamidopropyl betaine sodium chloride'))
+      .toEqual(['aqua', 'sodium laureth sulfate', 'g din', 'cocamidopropyl betaine', 'sodium chloride']);
+    expect(leafNames('Ingredients: calcium propionate and sodium propionate, salt')).toEqual(['calcium propionate', 'sodium propionate', 'salt']);
+  });
+
   it('never cuts a real name into one-word pieces', () => {
     for (const t of ['cherry juice concentrate', 'corn masa flour', 'brown sugar syrup', 'sodium aluminum sulfate', 'beef bone extract', 'soybean and/or cottonseed oil']) {
       expect(leafNames(`Ingredients: ${t}, water`).some((n) => !n.includes(' ') && n !== 'water' && t.includes(' ' + n + ' '))).toBe(false);

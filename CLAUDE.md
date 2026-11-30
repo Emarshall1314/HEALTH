@@ -95,6 +95,11 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   with their block (linesOf): blocks keep their own line order (columns stay apart), and the step between lines gives
   the text direction (sideways / upside down). Headings in all EU languages live in src/engine/headings.ts.
   A missing comma between known ingredients is split (match.splitRunTogether), never into one-word pieces that end a
-  longer name (NOT_ALONE). Photos are taken without the shutter sound; the crop step re-reads the box (src/scan/reread.ts).
+  longer name (NOT_ALONE); a long dot-separated INCI run with a misread word keeps its known names (match.partial).
+  Photos are taken without the shutter sound; the crop step re-reads the box (src/scan/reread.ts).
+- Backup label readers (src/scan/backup.ts): when the phone's reading looks weak (reread.looksWeak), the box photo goes
+  to Google Cloud Vision (user's key, Settings) and/or the user's AI (src/lookup/llm/transcribe.ts, a plain copy of the
+  text, never scores); the best-scoring reading wins and the review screen says who read it. Nothing is sent without a
+  key / the AI set up. Test data: `npm run ocr:sample -- --source obf` adds cosmetics (Open Beauty Facts).
 - Screen-level crashes show app/_layout.tsx ErrorBoundary (message + stack) instead of closing the app.
 - "Don't use" on an AI entry (setEntryUsed) sticks: it is never refreshed or re-created; "Use again" undoes it.

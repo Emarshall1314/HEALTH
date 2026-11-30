@@ -55,3 +55,14 @@ export function pickReading(readings: string[], score: (t: string) => number): {
   });
   return best < 0 ? { text: '', index: -1 } : { text: readings[best], index: best };
 }
+
+/**
+ * A reading poor enough to try a backup reader: an ingredient list where under 70% of the pieces are recognised (or
+ * fewer than 3), or a nutrition table with fewer than 4 values.
+ */
+export function looksWeak(text: string, purpose: 'label' | 'nutrition', isKnown: (name: string) => boolean): boolean {
+  if (purpose === 'nutrition') return nutritionReadingScore(text) < 4;
+  const items = listItems(text).filter((x) => /[a-zà-ÿ]{2}/i.test(x));
+  const known = items.filter((x) => isKnown(x)).length;
+  return known < 3 || known < 0.7 * items.length;
+}

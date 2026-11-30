@@ -19,6 +19,10 @@ export interface Draft {
   foodCategory?: FoodCategory | null;
   novaGroup?: number;
   photoUri?: string;
+  /** The box you confirmed, cut from the photo (for reading it again with a backup reader). */
+  cropUri?: string;
+  /** Who read the text: the phone, or a backup reader (Google Cloud Vision, your AI). */
+  readBy?: 'phone' | 'google' | 'ai';
   /** OCR of the nutrition panel, before you check it in the form. */
   nutritionOcr?: string;
   /** Label photos joined into the text so far, and what the last join changed (shown on the check screen). */

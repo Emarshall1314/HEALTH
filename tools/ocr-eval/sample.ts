@@ -1,6 +1,6 @@
 // Pick labelled products from the Open Food Facts data export (streamed, nothing saved but the sample): each has a
 // shopper's photo chosen as its ingredients photo and the list typed in the same language.
-//   npx tsx tools/ocr-eval/sample.ts [--count 6000] [--out tools/out/ocr-candidates.jsonl]
+//   npx tsx tools/ocr-eval/sample.ts [--count 6000] [--source off|obf] [--out tools/out/ocr-candidates.jsonl]
 import { createWriteStream } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -9,9 +9,11 @@ import { createGunzip } from 'node:zlib';
 
 import { USER_AGENT } from '../lib/fetch';
 
-const EXPORT = 'https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz';
 const args = process.argv.slice(2);
 const opt = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
+// --source obf: Open Beauty Facts (cosmetics: INCI lists on tubes and bottles).
+const src = opt('source') === 'obf' ? 'obf' : 'off';
+const EXPORT = src === 'obf' ? 'https://static.openbeautyfacts.org/data/openbeautyfacts-products.jsonl.gz' : 'https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz';
 const want = Number(opt('count') ?? 6000);
 const outPath = opt('out') ?? join(__dirname, '..', 'out', 'ocr-candidates.jsonl');
 
@@ -35,7 +37,7 @@ type Img = { imgid?: string | number; sizes?: { full?: { w: number; h: number } 
       const text = p[`ingredients_text_${lc}`];
       if (typeof text !== 'string' || text.length < 25) continue;
       const full = imgs[String(sel.imgid)]?.sizes?.full;
-      out.write(`${JSON.stringify({ code: p.code, lc, imgid: String(sel.imgid), w: full?.w, h: full?.h, text })}\n`);
+      out.write(`${JSON.stringify({ code: p.code, lc, imgid: String(sel.imgid), w: full?.w, h: full?.h, text, ...(src === 'obf' && { src }) })}\n`);
       kept++;
       break;
     }

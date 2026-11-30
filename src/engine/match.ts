@@ -190,8 +190,45 @@ const SALT_PREFIX = /^(sodium|potassium|calcium|magnesium|ammonium|zinc|disodium
  * Words that finish (or start) a longer name rather than stand alone: "cherry juice concentrate", "corn masa flour",
  * "brown sugar syrup", "beef bone extract". And joining words ("or" is also French for gold). Never a one-word piece.
  */
-const NOT_ALONE = /^(concentrate|concentrated|extract|extracts|puree|juice|juices|syrup|flour|meal|butter|broth|stock|fibre|fiber|powder|oil|oils|fat|fats|bran|bone|paste|sauce|solids|protein|proteins|starch|seed|seeds|masa|cider|leaf|leaves|root|peel|zest|pulp|flakes|chips|pieces|bits|natural|organic|dried|whole|raw|plain|pure|color|colour|colors|colours|preservative|preservatives|emulsifier|antioxidant|stabilizer|stabiliser|thickener|flavor|flavour|flavors|flavours|or|and|et|ou|y|o|de|di|und|oder|en|with|of|and\/or|et\/ou|sodium|potassium|calcium|magnesium|ammonium|aluminum|aluminium|zinc|ferric|ferrous|sulfate|sulphate|phosphate|chloride|carbonate|bicarbonate|citrate|lactate|oxide|hydroxide|nitrate|nitrite|benzoate|sorbate|propionate|acetate|gluconate|stearate|silicate|alginate|caseinate|glutamate)$/;
+const NOT_ALONE = /^(concentrate|concentrated|extract|extracts|puree|juice|juices|syrup|flour|meal|butter|broth|stock|fibre|fiber|powder|oil|oils|fat|fats|bran|bone|paste|sauce|solids|protein|proteins|starch|seed|seeds|masa|cider|leaf|leaves|root|peel|zest|pulp|flakes|chips|pieces|bits|natural|organic|dried|whole|raw|plain|pure|color|colour|colors|colours|preservative|preservatives|emulsifier|antioxidant|stabilizer|stabiliser|thickener|flavor|flavour|flavors|flavours|huile|huiles|aceite|aceites|olio|oel|öl|farine|harina|farina|mehl|poudre|polvo|pulver|extrait|extracto|estratto|jus|zumo|succo|saft|sirop|jarabe|sciroppo|sirup|graisse|grasa|grasso|fett|amidon|almidon|amido|starke|beurre|mantequilla|burro|lait|leche|latte|milch|or|and|et|ou|y|o|e|de|di|du|des|del|la|le|les|al|a|in|con|avec|mit|und|oder|en|with|of|and\/or|et\/ou|sodium|potassium|calcium|magnesium|ammonium|aluminum|aluminium|zinc|ferric|ferrous|sulfate|sulphate|phosphate|chloride|carbonate|bicarbonate|citrate|lactate|oxide|hydroxide|nitrate|nitrite|benzoate|sorbate|propionate|acetate|gluconate|stearate|silicate|alginate|caseinate|glutamate)$/;
 const JOINER = /^(or|and|et|ou|y|o|und|oder|and\/or|et\/ou|with|of)$/;
+
+/**
+ * A long run with no separators ("aqua sodium laureth sulfate g din cocamidopropyl betaine ..."): the reader dropped
+ * the dots between the names and misread a word or two. Take out the known names (as many words as possible) and
+ * leave each leftover stretch as one unknown piece (glue words like "and" are dropped). Only for 6+ words, mostly (60%)
+ * covered by known names.
+ */
+/** Glue and describing words: a leftover made only of these is dropped, not kept as an unknown ingredient. */
+const GLUE = /^(and|or|&|\+|-|et|ou|y|o|e|und|oder|de|di|du|des|del|la|le|les|al|a|in|on|with|of|from|for|to|con|avec|mit|en|aux|the|modified|hydrogenated|partially|fully|cooked|crisped|ground|smoked|clarified|naturally|brewed|dried|dehydrated|roasted|toasted|organic|natural|pure|fresh|whole|raw|high|oleic|sufficient|reconstitute|reconstituted|added|contains?|less|than|percent|%|\d+%?)$/;
+
+function partial(words: string[], known: (seg: string) => boolean): { segs: string[]; unknown: number } | null {
+  if (words.length < 6 || words.some((w) => /[(),:;]/.test(w))) return null;
+  type Cell = { covered: number; pieces: { text: string; known: boolean }[] };
+  const best: (Cell | null)[] = [{ covered: 0, pieces: [] }, ...words.map(() => null)];
+  const better = (a: Cell, b: Cell | null) => !b || a.covered > b.covered || (a.covered === b.covered && a.pieces.length < b.pieces.length);
+  for (let end = 1; end <= words.length; end++) {
+    for (let start = Math.max(0, end - 6); start < end; start++) {
+      const prev = best[start];
+      if (!prev) continue;
+      const seg = words.slice(start, end).join(' ');
+      const single = end - start === 1;
+      if (!(single ? !NOT_ALONE.test(seg) : !JOINER.test(words[start]) && !JOINER.test(words[end - 1])) || !known(seg)) continue;
+      const next = { covered: prev.covered + end - start, pieces: [...prev.pieces, { text: seg, known: true }] };
+      if (better(next, best[end])) best[end] = next;
+    }
+    // Or this word is left over: it joins the unknown stretch before it.
+    const prev = best[end - 1]!;
+    const last = prev.pieces[prev.pieces.length - 1];
+    const skip = { covered: prev.covered, pieces: last && !last.known ? [...prev.pieces.slice(0, -1), { text: `${last.text} ${words[end - 1]}`, known: false }] : [...prev.pieces, { text: words[end - 1], known: false }] };
+    if (better(skip, best[end])) best[end] = skip;
+  }
+  const r = best[words.length]!;
+  const pieces = r.pieces.filter((x) => x.known || !x.text.split(' ').every((w) => GLUE.test(w)));
+  const knownPieces = pieces.filter((x) => x.known).length;
+  if (knownPieces < 2 || r.covered < 0.6 * words.length) return null;
+  return { segs: pieces.map((x) => x.text), unknown: pieces.length - knownPieces };
+}
 
 /**
  * Crowd-entered lists sometimes miss a comma: "tetrasodium etidronate tetrasodium edta" is two ingredients.
@@ -200,10 +237,22 @@ const JOINER = /^(or|and|et|ou|y|o|und|oder|and\/or|et\/ou|with|of)$/;
  * as long as the known parts are at least two words: so "organic cane sugar syrup" is never cut up.
  */
 export function splitRunTogether(item: ParsedItem, store: IngredientStore, opts: { allKnown?: boolean } = {}): ParsedItem[] | null {
-  if (item.children.length) return null;
-  const words = normalizeName(item.name).split(' ').filter(Boolean);
-  if (words.length < 3 || words.length > 14) return null;
-  const known = (seg: string) => !!store.findExact(seg) || variants(seg).some((v) => !!store.findExact(v));
+  // A bracket the parser left in the name ("parfum (fragrance)") is a gloss: drop it.
+  const words = normalizeName(item.name.replace(/\([^()]*\)/g, ' ')).split(' ').filter(Boolean);
+  // Brackets in the middle ("aqua (water) sodium laureth sulfate glycerin parfum (fragrance)"): each belongs to the
+  // piece just before it, so a split must end a piece right there. Each must hold one name (one child).
+  const glossAt: number[] = [];
+  if (item.children.length) {
+    const groups = [...item.raw.matchAll(/\(([^()]*)\)/g)].filter((g) => !item.name.includes(g[0]));
+    if (groups.length !== item.children.length || groups.some((g) => /[,;]/.test(g[1])) || /\([^)]*\(/.test(item.raw)) return null;
+    for (const g of groups) {
+      const before = normalizeName(item.raw.slice(0, g.index).replace(/\([^()]*\)/g, ' ')).split(' ').filter(Boolean);
+      if (!before.length || before.join(' ') !== words.slice(0, before.length).join(' ')) return null;
+      glossAt.push(before.length);
+    }
+  }
+  if (words.length < 3 || words.length > 80) return null; // a whole list whose dots or bullets the reader dropped can be long
+  const known = (seg: string) => !!store.findExact(seg) || !!store.findExact(normalizeName(seg)) || variants(seg).some((v) => !!store.findExact(v));
   type Path = { segs: string[]; unknown: number; single?: boolean };
   const cost = (p: Path) => p.segs.length + p.unknown * 3;
   const best: (Path | null)[] = [{ segs: [], unknown: 0 }, ...words.map(() => null)];
@@ -216,14 +265,18 @@ export function splitRunTogether(item: ParsedItem, store: IngredientStore, opts:
       let next: Path | null = null;
       // A one-word piece ("pork salt dextrose") only when every piece is known, never next to an unknown one.
       if (single) { if (prev.unknown === 0 && !NOT_ALONE.test(seg) && known(seg)) next = { segs: [...prev.segs, seg], unknown: 0, single: true }; } else if (!JOINER.test(words[start]) && !JOINER.test(words[end - 1]) && known(seg)) next = { segs: [...prev.segs, seg], unknown: prev.unknown, single: prev.single };
-      else if (!single && prev.unknown === 0 && !prev.single && SALT_PREFIX.test(words[start]) && !(start === 0 && end === words.length)) next = { segs: [...prev.segs, seg], unknown: 1 };
+      else if (!single && prev.unknown === 0 && !prev.single && SALT_PREFIX.test(words[start]) && !JOINER.test(words[end - 1]) && !(start === 0 && end === words.length)) next = { segs: [...prev.segs, seg], unknown: 1 };
       if (next && (!best[end] || cost(next) < cost(best[end]!))) best[end] = next;
     }
   }
-  const path = best[words.length];
-  if (!path || path.segs.length < 2 || path.segs.length === path.unknown || (path.single && path.unknown)) return null;
+  let path = best[words.length];
+  if (!path || path.segs.length < 2 || path.segs.length === path.unknown || (path.single && path.unknown)) path = opts.allKnown ? null : partial(words, known);
+  if (!path) return null;
   if (opts.allKnown && path.unknown) return null;
-  return path.segs.map((p) => ({ raw: p, name: p, ...(item.minor && { minor: true }), ...(item.shade && { shade: true }), children: [] }));
+  let end = 0;
+  const ends = path.segs.map((p) => (end += p.split(' ').length));
+  if (glossAt.some((g) => !ends.includes(g))) return null;
+  return path.segs.map((p, k) => ({ raw: p, name: p, ...(item.minor && { minor: true }), ...(item.shade && { shade: true }), children: item.children.filter((_, c) => glossAt[c] === ends[k]) }));
 }
 
 export function match(items: ParsedItem[], store: IngredientStore, rubric: Rubric = defaultRubric): MatchResult[] {
@@ -238,8 +291,8 @@ function matchList(items: ParsedItem[], store: IngredientStore, rubric: Rubric, 
     // "tetrasodium etidronate"): when the name splits into ingredients that are all known exactly, the split wins.
     const approximate = m.method === 'fuzzy' || m.method === 'corrected';
     if (m.ingredient && !approximate) return [m];
-    // "Kaolin or titanium dioxide": the label lists alternatives; when each is known, both count.
-    const alternatives = i.children.length ? [] : normalizeName(i.name).split(/\s+(?:or|and\/or|ou|et\/ou|oder|o)\s+/).filter(Boolean);
+    // "Kaolin or titanium dioxide", "calcium propionate and sodium propionate": when each is known, both count.
+    const alternatives = i.children.length ? [] : normalizeName(i.name).split(/\s+(?:or|and\/or|ou|et\/ou|oder|o|and|&|et|und)\s+/).filter(Boolean);
     if (alternatives.length > 1) {
       // "soybean or canola oil": a one-word alternative shares the last one's head noun when that's a known name.
       const lastWords = alternatives[alternatives.length - 1].split(' ');

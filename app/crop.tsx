@@ -13,7 +13,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { ingredientStore } from '../src/data/db';
 import { normalizeName } from '../src/engine/normalize';
 import { mergeReadings } from '../src/scan/mergeText';
-import { labelReadingScore, nutritionReadingScore, pickReading, rereadPlan } from '../src/scan/reread';
+import { backupReaders, readWithBackups, type ReadBy } from '../src/scan/backup';
+import { labelReadingScore, looksWeak, nutritionReadingScore, pickReading, rereadPlan } from '../src/scan/reread';
 import { getDraft, updateDraft } from '../src/state/draft';
 import { goToReview } from '../src/ui/nav';
 import { Button } from '../src/ui/Button';
@@ -42,6 +43,7 @@ export default function Crop() {
   const [ocr, setOcr] = useState<OcrText | null>(null);
   const [detect, setDetect] = useState<'reading' | 'found' | 'not-found' | 'failed'>('reading');
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState('');
   const [error, setError] = useState('');
 
   // Read the whole photo once, on the phone, and look for the list.
@@ -102,6 +104,7 @@ export default function Crop() {
       // A closer read of just the box, from the full-size photo, enlarged when the print is small: it often gets
       // coloured, condensed or tiny print the whole-photo read missed. The better of the two readings is used.
       let closer = '';
+      let cropUri: string | undefined;
       const inBox = lines.filter((l) => { const cy = (l.frame.top + l.frame.bottom) / 2; return cy >= box.top && cy <= box.bottom; });
       const plan = rereadPlan(box, imgW, imgH, inBox.map((l) => l.frame.bottom - l.frame.top));
       if (plan) {
@@ -109,6 +112,7 @@ export default function Crop() {
           let ctx = ImageManipulator.manipulate(uri).crop({ originX: plan.originX, originY: plan.originY, width: plan.width, height: plan.height });
           if (plan.scale > 1) ctx = ctx.resize({ width: Math.round(plan.width * plan.scale) });
           const saved = await (await ctx.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.95 });
+          cropUri = saved.uri;
           closer = (await recognizeText(saved.uri)).text;
         } catch {
           closer = ''; // the first reading still stands
@@ -116,21 +120,34 @@ export default function Crop() {
       }
       const store = ingredientStore(db);
       const isKnown = (name: string) => !!store.findExact(normalizeName(name));
-      const text = pickReading([first, closer], purpose === 'nutrition' ? nutritionReadingScore : (t) => labelReadingScore(t, isKnown)).text;
+      const score = purpose === 'nutrition' ? nutritionReadingScore : (t: string) => labelReadingScore(t, isKnown);
+      let text = pickReading([first, closer], score).text;
+      let readBy: ReadBy = 'phone';
+      // Still poor (coloured, curved, tiny print): try the backup readers you've set up, and keep the best reading.
+      if (cropUri && looksWeak(text, purpose, isKnown)) {
+        const { google, ai } = await backupReaders(db);
+        if (google || ai) {
+          if (!mounted.current) return;
+          setStage(google ? 'Reading it with Google…' : 'Reading it with your AI…');
+          const backups = await readWithBackups(db, cropUri, purpose);
+          const best = pickReading([text, ...backups.map((b) => b.text)], score);
+          if (best.index > 0) { text = best.text; readBy = backups[best.index - 1].by; }
+        }
+      }
       if (!mounted.current) return;
       if (!text.trim()) throw new Error('No text found in the box. Try again closer, flatter, with more light.');
       if (purpose === 'nutrition') {
-        updateDraft({ nutritionOcr: text });
+        updateDraft({ nutritionOcr: text, readBy });
         router.replace('/nutrition');
       } else {
         if (append === '1') {
           // Another side of the same bottle: join it to what the check screen has, keeping the complete readings.
           const d = getDraft();
           const merged = mergeReadings(d.text, text, isKnown);
-          updateDraft({ text: merged.text, photos: (d.photos ?? 1) + 1, lastJoin: { added: merged.added, improved: merged.improved }, textRev: (d.textRev ?? 0) + 1 });
+          updateDraft({ text: merged.text, photos: (d.photos ?? 1) + 1, lastJoin: { added: merged.added, improved: merged.improved }, textRev: (d.textRev ?? 0) + 1, ...(readBy !== 'phone' && { readBy }) });
           goToReview();
         } else {
-          updateDraft({ text, photoUri: uri, method: 'label photo', source: undefined, sourceUrl: undefined, photos: 1, lastJoin: undefined });
+          updateDraft({ text, photoUri: uri, cropUri, readBy, method: 'label photo', source: undefined, sourceUrl: undefined, photos: 1, lastJoin: undefined });
           router.replace('/review');
         }
       }
@@ -138,6 +155,7 @@ export default function Crop() {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+      setStage('');
     }
   };
 
@@ -162,6 +180,7 @@ export default function Crop() {
           {status.icon ? <Ionicons name={status.icon} size={18} color={detect === 'found' ? colors.band.great : colors.muted} /> : <ActivityIndicator size="small" />}
           <Text style={type.small}>{status.text}</Text>
         </View>
+        {!!stage && <Text style={type.small}>{stage}</Text>}
         {!!error && <Text style={[type.small, { color: colors.danger }]}>{error}</Text>}
         <View style={styles.buttons}>
           <View style={{ flex: 1 }}><Button label="Retake" kind="secondary" icon="camera" onPress={() => router.back()} /></View>

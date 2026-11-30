@@ -15,19 +15,23 @@ import { parse } from '../../src/engine/parse';
 import type { MatchResult } from '../../src/engine/types';
 import { findRegion, linesOf, textInBox } from '../../src/scan/findRegion';
 import { fetchCached } from '../lib/fetch';
-import { fromVision, type VisionResponse } from './vision';
+import { fromVision, type VisionResponse } from '../../src/scan/vision';
 
 const args = process.argv.slice(2);
 const opt = (k: string) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : undefined; };
 const limit = Number(opt('limit') ?? 1e9);
+const offset = Number(opt('offset') ?? 0);
+// --fetch-only: just download the readings into the cache (for pulling a big set in chunks).
+const fetchOnly = args.includes('--fetch-only');
+const workers = Number(opt('workers') ?? 6);
 const show = Number(opt('show') ?? 0);
 const lang = opt('lang');
 const outFile = opt('out') ?? join(__dirname, '..', 'out', 'ocr-eval.jsonl');
 const store = new SqliteStore(new DatabaseSync(join(__dirname, '..', '..', 'assets', 'seed.db'), { readOnly: true }));
 
-interface Cand { code: string; lc: string; imgid: string; text: string; type?: string }
+interface Cand { code: string; lc: string; imgid: string; text: string; src?: 'obf' }
 const cands: Cand[] = readFileSync(args[0], 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as Cand)
-  .filter((c) => !lang || c.lc === lang).slice(0, limit);
+  .filter((c) => !lang || c.lc === lang).slice(offset, offset + limit);
 
 const folder = (code: string) => (code.length > 8 ? code.replace(/^(\d{3})(\d{3})(\d{3})(\d+)$/, '$1/$2/$3/$4') : code);
 const leaves = (ms: MatchResult[]): MatchResult[] => ms.flatMap((m) => (m.children.length && (m.children.some((c) => c.ingredient) || !m.ingredient) ? leaves(m.children) : [m]));
@@ -36,12 +40,20 @@ const ids = (text: string) => {
   return { all: ls.length, ids: new Set(ls.filter((m) => m.ingredient).map((m) => m.ingredient!.id)) };
 };
 
-export interface Row { code: string; lc: string; truth: number; region: boolean; app: number; whole: number; extra: number; appText: string; truthText: string }
+/** The Google Vision reading of the photo, stored compressed (most of Open Food Facts) or not (most of Open Beauty Facts). */
+function reading(c: Cand): Promise<Buffer> {
+  const base = `https://images.${c.src === 'obf' ? 'openbeautyfacts' : 'openfoodfacts'}.org/images/products/${folder(c.code)}/${c.imgid}`;
+  return fetchCached(`${base}.json.gz`, { ext: 'json.gz', retries: 2, minDelayMs: 0 }).then((b) => gunzipSync(b))
+    .catch(() => fetchCached(`${base}.json`, { ext: 'json', retries: 2, minDelayMs: 0 }));
+}
+
+export interface Row { code: string; lc: string; src?: string; truth: number; region: boolean; app: number; whole: number; extra: number; appText: string; truthText: string }
 
 async function one(c: Cand): Promise<Row | null> {
+  if (fetchOnly) { await reading(c).catch(() => null); return null; }
   let v: VisionResponse;
   try {
-    v = JSON.parse(gunzipSync(await fetchCached(`https://images.openfoodfacts.org/images/products/${folder(c.code)}/${c.imgid}.json.gz`, { ext: 'json.gz', retries: 2, minDelayMs: 0 })).toString('utf8'));
+    v = JSON.parse((await reading(c)).toString('utf8'));
   } catch { return null; }
   const r = fromVision(v);
   if (!r) return null;
@@ -55,20 +67,22 @@ async function one(c: Cand): Promise<Row | null> {
   const pick = (text: string) => [text, ...languageSections(text)].map((t) => ids(t).ids).reduce((a, b) => (hit(b) > hit(a) ? b : a));
   const app = pick(appText);
   const whole = pick(r.blocks.map((b) => b.text).join('\n'));
-  return { code: c.code, lc: c.lc, truth: truth.ids.size, region: !!region, app: hit(app), whole: hit(whole), extra: [...app].filter((x) => !truth.ids.has(x)).length, appText, truthText: c.text };
+  return { code: c.code, lc: c.lc, ...(c.src && { src: c.src }), truth: truth.ids.size, region: !!region, app: hit(app), whole: hit(whole), extra: [...app].filter((x) => !truth.ids.has(x)).length, appText, truthText: c.text };
 }
 
 (async () => {
   const rows: Row[] = [];
   let next = 0;
-  await Promise.all(Array.from({ length: 6 }, async () => {
+  let done = 0;
+  await Promise.all(Array.from({ length: workers }, async () => {
     while (next < cands.length) {
       const c = cands[next++];
       const r = await one(c);
       if (r) rows.push(r);
-      if (rows.length % 250 === 0 && r) process.stderr.write(`${rows.length} `);
+      if (++done % 1000 === 0) process.stderr.write(`${done} `);
     }
   }));
+  if (fetchOnly) { console.log(`\nfetched ${cands.length} readings (from ${offset})`); return; }
   writeFileSync(outFile, rows.map((r) => JSON.stringify(r)).join('\n'));
   const sum = (f: (r: Row) => number, rs = rows) => rs.reduce((a, r) => a + f(r), 0);
   const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`;
@@ -78,6 +92,7 @@ async function one(c: Cand): Promise<Row | null> {
   };
   console.log(`\n${cands.length} candidates, ${rows.length} usable`);
   report('all', rows);
+  if (rows.some((r) => r.src === 'obf')) { report('food', rows.filter((r) => r.src !== 'obf')); report('beauty', rows.filter((r) => r.src === 'obf')); }
   for (const l of [...new Set(rows.map((r) => r.lc))].sort((a, b) => rows.filter((r) => r.lc === b).length - rows.filter((r) => r.lc === a).length).slice(0, 8)) report(l, rows.filter((r) => r.lc === l));
   // Where the app lost most against what the photo had.
   const worst = rows.filter((r) => r.whole - r.app >= 3).sort((a, b) => (b.whole - b.app) / b.truth - (a.whole - a.app) / a.truth);

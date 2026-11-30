@@ -348,6 +348,65 @@ describe('label photo', () => {
   });
 });
 
+describe('backup label reader', () => {
+  it('a garbled reading is read again by Google Cloud Vision when you have a key, and the review screen says so', async () => {
+    await jest.requireMock('expo-secure-store').setItemAsync('google_vision_api_key', 'k123');
+    const ocr = jest.requireMock('@infinitered/react-native-mlkit-text-recognition').recognizeText as jest.Mock;
+    const line = (text: string, top: number) => ({ text, frame: { left: 100, top, right: 900, bottom: top + 40 } });
+    const lines = [line('Ingred1ents: Wter, Glyc3r1n,', 300), line('Cetaryl Alc0hol, Phen0xyethan0l.', 345)];
+    ocr.mockReset();
+    ocr.mockResolvedValueOnce({ text: lines.map((l) => l.text).join('\n'), blocks: [{ text: lines.map((l) => l.text).join('\n'), frame: { left: 100, top: 300, right: 900, bottom: 385 }, lines }] })
+      .mockResolvedValue({ text: '', blocks: [] });
+    const sym = (t: string, x: number, y: number, br?: string) => ({ text: t, boundingBox: { vertices: [{ x, y }, { x: x + 10, y }, { x: x + 10, y: y + 20 }, { x, y: y + 20 }] }, ...(br && { property: { detectedBreak: { type: br } } }) });
+    const word = (w: string, x: number, y: number, br: string) => ({ symbols: [...w].map((c, i) => sym(c, x + i * 10, y, i === w.length - 1 ? br : undefined)) });
+    const vision = { responses: [{ fullTextAnnotation: { text: '', pages: [{ width: 1000, height: 600, blocks: [{ paragraphs: [{ words: [
+      word('Ingredients:', 0, 10, 'SPACE'), word('Water,', 130, 10, 'SPACE'), word('Glycerin,', 200, 10, 'EOL_SURE_SPACE'),
+      word('Cetearyl', 0, 40, 'SPACE'), word('Alcohol,', 90, 40, 'SPACE'), word('Phenoxyethanol.', 180, 40, 'LINE_BREAK'),
+    ] }] }] }] } }] };
+    const realFetch = global.fetch;
+    const f = jest.fn(async (url: string) => (String(url).startsWith('https://vision.googleapis.com/') ? { ok: true, status: 200, text: async () => JSON.stringify(vision) } : Promise.reject(new Error('Network request failed'))));
+    global.fetch = f as unknown as typeof fetch;
+    try {
+      const r = await start();
+      await press('Label photo');
+      await fireEvent.press(screen.getByLabelText('Take photo'));
+      await waitFor(() => expect(r.getPathname()).toBe('/crop'));
+      await fireEvent(screen.getByTestId('crop-stage'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 560 } } });
+      await press('Use this text');
+      await waitFor(() => expect(r.getPathname()).toBe('/review'), { timeout: 10000 });
+      expect(f).toHaveBeenCalledWith('https://vision.googleapis.com/v1/images:annotate', expect.anything());
+      expect(screen.getByPlaceholderText(/Paste or type the ingredient list/).props.value).toBe('Ingredients: Water, Glycerin,\nCetearyl Alcohol, Phenoxyethanol.');
+      expect(screen.getByText(/Read by Google Cloud Vision/)).toBeTruthy();
+    } finally {
+      global.fetch = realFetch;
+      await jest.requireMock('expo-secure-store').deleteItemAsync('google_vision_api_key');
+      ocr.mockReset();
+      ocr.mockResolvedValue({ text: '', blocks: [] });
+    }
+  });
+
+  it('with no backup reader set up, nothing is sent anywhere', async () => {
+    const ocr = jest.requireMock('@infinitered/react-native-mlkit-text-recognition').recognizeText as jest.Mock;
+    const line = (text: string, top: number) => ({ text, frame: { left: 100, top, right: 900, bottom: top + 40 } });
+    const lines = [line('Ingred1ents: Wter, Glyc3r1n,', 300)];
+    ocr.mockReset();
+    ocr.mockResolvedValueOnce({ text: lines[0].text, blocks: [{ text: lines[0].text, frame: { left: 100, top: 300, right: 900, bottom: 340 }, lines }] }).mockResolvedValue({ text: '', blocks: [] });
+    const f = global.fetch as jest.Mock;
+    f.mockClear();
+    const r = await start();
+    await press('Label photo');
+    await fireEvent.press(screen.getByLabelText('Take photo'));
+    await waitFor(() => expect(r.getPathname()).toBe('/crop'));
+    await fireEvent(screen.getByTestId('crop-stage'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 560 } } });
+    await press('Use this text');
+    await waitFor(() => expect(r.getPathname()).toBe('/review'), { timeout: 10000 });
+    expect(f.mock.calls.filter(([u]) => /vision\.googleapis|anthropic|openai|generativelanguage/.test(String(u)))).toEqual([]);
+    expect(screen.queryByText(/Read by/)).toBeNull();
+    ocr.mockReset();
+    ocr.mockResolvedValue({ text: '', blocks: [] });
+  });
+});
+
 describe('more of the result screen', () => {
   it('tapping an ingredient opens its sheet, and Full details opens the ingredient page', async () => {
     const r = await start();
