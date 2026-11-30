@@ -124,7 +124,9 @@ async function main() {
   }
   const insSyn = db.prepare('INSERT OR IGNORE INTO synonyms (text_normalized, ingredient_id, type, lang) VALUES (?,?,?,?)');
   const insFts = db.prepare('INSERT INTO synonyms_fts (text_normalized, ingredient_id) VALUES (?,?)');
-  for (const s of seed.synonyms.values()) {
+  // English names first: where a word means different things in two languages, the English one wins (lookups take the first row).
+  const langRank = (l?: string) => (!l || l === 'en' ? 0 : l === 'xx' ? 1 : 2);
+  for (const s of [...seed.synonyms.values()].sort((a, b) => langRank(a.lang) - langRank(b.lang))) {
     insSyn.run(s.text_normalized, s.ingredient_id, s.type, s.lang ?? null);
     insFts.run(s.text_normalized, s.ingredient_id);
   }

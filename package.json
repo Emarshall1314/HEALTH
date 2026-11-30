@@ -58,7 +58,8 @@
     "update:keygen": "tsx tools/keygen.ts",
     "update:make": "tsx tools/make-update.ts",
     "ocr:sample": "NODE_USE_ENV_PROXY=1 tsx tools/ocr-eval/sample.ts",
-    "ocr:eval": "NODE_USE_ENV_PROXY=1 tsx tools/ocr-eval/run.ts tools/out/ocr-candidates.jsonl"
+    "ocr:eval": "NODE_USE_ENV_PROXY=1 tsx tools/ocr-eval/run.ts tools/out/ocr-candidates.jsonl",
+    "seed:counts": "NODE_USE_ENV_PROXY=1 tsx tools/sources/exportCounts.ts"
   },
   "private": true
 }

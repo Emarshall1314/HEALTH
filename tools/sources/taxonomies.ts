@@ -1,16 +1,20 @@
-// Step 1: pick the ingredients. Open Food Facts + Open Beauty Facts taxonomies, ranked by
-// how many products use each ingredient (OFF/OBF facet counts).
+// Step 1: pick the ingredients. Open Food Facts + Open Beauty Facts taxonomies (the full files: names and synonyms in
+// every language), ranked by how many products use each ingredient: counted over the whole data export when
+// tools/sources/exportCounts.ts has run (npm run seed:counts), else OFF/OBF facets or a sample of popular products.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { CACHE_DIR, fetchJson } from '../lib/fetch';
+import { normalizeName } from '../../src/engine/normalize';
 import { Seed, type SeedIngredient } from '../lib/model';
+import { exportCounts, exportNames } from './exportCounts';
 
 type Lang = Record<string, string>;
 interface TaxEntry {
   vegan?: Lang; vegetarian?: Lang; allergens?: Lang;
   name?: Lang; parents?: string[]; wikidata?: Lang; e_number?: Lang; additives_classes?: Lang;
   ciqual_food_code?: Lang; efsa_evaluation?: Lang; cas?: Lang; inci_functions?: Lang; cosing?: Lang;
+  synonyms?: Record<string, string[]>;
 }
 type Taxonomy = Record<string, TaxEntry>;
 interface Facets { tags: { id: string; products: number; known?: number }[] }
@@ -18,7 +22,11 @@ interface Facets { tags: { id: string; products: number; known?: number }[] }
 export const OFF_SOURCE = 'https://world.openfoodfacts.org';
 export const OBF_SOURCE = 'https://world.openbeautyfacts.org';
 
-const KEEP_LANGS = ['en', 'fr', 'es', 'de', 'it', 'nl', 'pt'];
+/** Languages of labels sold in Europe and North America ('xx' = names the same in every language). */
+const KEEP_LANGS = ['en', 'fr', 'es', 'de', 'it', 'nl', 'pt', 'pl', 'cs', 'sk', 'hu', 'ro', 'bg', 'hr', 'sr', 'sl', 'el', 'sv', 'da',
+  'fi', 'nb', 'no', 'is', 'et', 'lv', 'lt', 'mt', 'ca', 'ga', 'tr', 'ru', 'uk', 'xx'];
+/** Beauty names used on at least this many products but missing from the taxonomy become entries of their own. */
+const MIN_NEW_NAME_PRODUCTS = 10;
 const UNDISCLOSED = new Set([
   'en:flavouring', 'en:natural-flavouring', 'en:artificial-flavouring', 'en:natural-and-artificial-flavouring',
   'en:fragrance', 'en:parfum', 'en:perfume', 'en:aroma',
@@ -106,18 +114,37 @@ const tagSlug = (tag: string) => tag.replace(/^[a-z]{2}:/, '');
 const first = (v?: Lang) => (v ? (v.en ?? Object.values(v)[0]) : undefined);
 const cleanAdditiveName = (n: string) => n.replace(/^e\s?\d{3,4}[a-z]*\s*[-–]\s*/i, '').trim();
 
+/** Every name and synonym in the kept languages. A foreign name under 3 letters is skipped ("so" is Hungarian for salt). */
 function names(entry: TaxEntry): [string, string][] {
-  return Object.entries(entry.name ?? {}).filter(([l]) => KEEP_LANGS.includes(l));
+  const out: [string, string][] = [];
+  for (const [l, n] of Object.entries(entry.name ?? {})) if (KEEP_LANGS.includes(l)) out.push([l, n]);
+  for (const [l, ns] of Object.entries(entry.synonyms ?? {})) if (KEEP_LANGS.includes(l)) for (const n of ns) out.push([l, n]);
+  return out.filter(([l, n]) => l === 'en' || normalizeName(n).replace(/[^\p{L}\d]/gu, '').length >= 3);
+}
+
+const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\d]+/gu, '-').replace(/^-|-$/g, '');
+
+/** The taxonomy entry a product tag stands for: the tag itself, or (tags in another language, "fr:sodium-laureth-sulfate") by name. */
+function tagIndex(tax: Taxonomy): (tag: string) => string | undefined {
+  const bySlug = new Map<string, string>();
+  for (const [tag, e] of Object.entries(tax)) {
+    for (const [, n] of names(e)) if (!bySlug.has(slug(n))) bySlug.set(slug(n), tag);
+    if (!bySlug.has(tagSlug(tag))) bySlug.set(tagSlug(tag), tag);
+  }
+  return (tag) => (tax[tag] ? tag : bySlug.get(tagSlug(tag)));
 }
 
 export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
   console.log('Taxonomies: downloading');
-  const offIng = await fetchJson<Taxonomy>('https://static.openfoodfacts.org/data/taxonomies/ingredients.json');
-  const offAdd = await fetchJson<Taxonomy>('https://static.openfoodfacts.org/data/taxonomies/additives.json');
-  const obfIng = await fetchJson<Taxonomy>('https://static.openbeautyfacts.org/data/taxonomies/ingredients.json');
+  const offIng = await fetchJson<Taxonomy>('https://static.openfoodfacts.org/data/taxonomies/ingredients.full.json');
+  const offAdd = await fetchJson<Taxonomy>('https://static.openfoodfacts.org/data/taxonomies/additives.full.json');
+  const obfIng = await fetchJson<Taxonomy>('https://static.openbeautyfacts.org/data/taxonomies/ingredients.full.json');
 
   console.log('Taxonomies: ranking by product counts');
-  let offCounts = await facets(OFF_SOURCE, 20);
+  const offExport = exportCounts('off');
+  const obfExport = exportCounts('obf');
+  if (offExport) console.log(`  OFF: counts over the whole data export (${offExport.size} tags)`);
+  let offCounts = offExport ?? (await facets(OFF_SOURCE, 20));
   if (!offCounts) {
     // OFF sheds load by turning facets off. Fall back to counting ingredients across the most-scanned
     // products, Canadian ones first (home market). Search is limited to 10 requests/minute.
@@ -126,11 +153,23 @@ export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
   }
   // OBF facets now stop at the top 1,000 ingredients (later pages need a login). Rank the rest by how many
   // of the most-scanned products (Canadian first) use them, so common ones like sodium oleate aren't left out.
-  const obfFacets = (await facets(OBF_SOURCE, 20)) ?? new Map<string, number>();
-  console.log('  OBF: sampling popular products to rank ingredients past the facet list (a few minutes the first time)');
-  const obfSample = await sampleCounts(OBF_SOURCE, 'obf_sample_counts.json', [['&countries_tags=en:canada', 15], ['&countries_tags=en:united-states', 10], ['', 15]]);
   const obfCounts = new Map<string, number>();
-  for (const t of new Set([...obfFacets.keys(), ...obfSample.keys()])) obfCounts.set(t, (obfFacets.get(t) ?? 0) + (obfSample.get(t) ?? 0) / 1000);
+  /** Beauty tags in use that no taxonomy entry stands for, with how many products use them. */
+  const obfMissing = new Map<string, number>();
+  if (obfExport) {
+    console.log(`  OBF: counts over the whole data export (${obfExport.size} tags)`);
+    const find = tagIndex(obfIng);
+    for (const [t, c] of obfExport) {
+      const tag = find(t);
+      if (tag) obfCounts.set(tag, (obfCounts.get(tag) ?? 0) + c);
+      else obfMissing.set(t, c);
+    }
+  } else {
+    const obfFacets = (await facets(OBF_SOURCE, 20)) ?? new Map<string, number>();
+    console.log('  OBF: sampling popular products to rank ingredients past the facet list (a few minutes the first time)');
+    const obfSample = await sampleCounts(OBF_SOURCE, 'obf_sample_counts.json', [['&countries_tags=en:canada', 15], ['&countries_tags=en:united-states', 10], ['', 15]]);
+    for (const t of new Set([...obfFacets.keys(), ...obfSample.keys()])) obfCounts.set(t, (obfFacets.get(t) ?? 0) + (obfSample.get(t) ?? 0) / 1000);
+  }
 
   // ---- food additives: all with an E-number ----
   for (const [tag, e] of Object.entries(offAdd)) {
@@ -194,8 +233,29 @@ export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
     for (const [lang, n] of names(e)) seed.addSynonym(n, ing.id, lang === 'en' ? 'INCI' : 'other-language', lang);
   }
 
-  await offSynonyms(seed, 'ingredients', foodTags);
-  await offSynonyms(seed, 'additives', Object.keys(offAdd).filter((t) => offAdd[t].e_number));
+  // ---- personal-care names in common use that the taxonomy lacks ("Aloe Barbadensis Leaf Juice", "Coco-Glucoside") ----
+  // Name-only entries: no safety data (so "unknown", never "safe"); CAS, hazard lists and the name rules still apply.
+  const spelled = exportNames('obf');
+  const inFood = tagIndex(offIng);
+  let added = 0;
+  for (const [tag, c] of [...obfMissing].sort((a, b) => b[1] - a[1])) {
+    if (c < MIN_NEW_NAME_PRODUCTS || inFood(tag) || offAdd[tag]) continue;
+    const name = (spelled?.get(tag) ?? tagSlug(tag).replace(/-/g, ' ')).replace(/\s+/g, ' ').trim();
+    if (!/^[a-z]{2}:[a-z]/.test(tag) || name.length < 4 || name.length > 80 || /[%:;,]|\d{3,}/.test(name) || !/[a-z]{3}/i.test(name)) continue;
+    const ing = seed.add(base({
+      id: tagSlug(tag), canonical_name: titleCase(name), inci_name: name.toUpperCase(), category: 'cosmetic ingredient', domains: 'topical',
+      history_of_use: 'long_commercial', evidence_level: 'none', frequency: c, sourceTags: [tag],
+    }));
+    seed.addSynonym(name, ing.id, 'INCI');
+    seed.addSynonym(tagSlug(tag).replace(/-/g, ' '), ing.id, 'INCI'); // "peg 40 hydrogenated castor oil"
+    added++;
+  }
+  if (obfExport) console.log(`  OBF: ${added} names in common use added that the taxonomy lacks`);
+  // The full taxonomy files carry the synonym lists; the API is only needed for the older files.
+  if (!Object.values(offIng).some((e) => e.synonyms)) {
+    await offSynonyms(seed, 'ingredients', foodTags);
+    await offSynonyms(seed, 'additives', Object.keys(offAdd).filter((t) => offAdd[t].e_number));
+  }
   // Some additives are named only by their code in the taxonomy ("E924"). Use the longest English synonym instead.
   for (const ing of seed.ingredients.values()) {
     if (!/^e\s?\d/i.test(ing.canonical_name)) continue;
