@@ -15,8 +15,17 @@ export const INGREDIENT_WORDS = [
 const L = '\\p{L}';
 /** A heading word anywhere, in folded text. */
 export const INGREDIENT_WORD = new RegExp(`(?<!${L})(?:${INGREDIENT_WORDS})(?!${L})`, 'u');
-/** A heading word followed by a colon, in folded text: where each language's list starts. */
-export const INGREDIENT_HEADING_COLON = new RegExp(`(?<!${L})(?:${INGREDIENT_WORDS})\\s*:`, 'gu');
+/**
+ * The heading where a list starts, in folded text. Health Canada's natural health products and drugs split it in two:
+ * "Medicinal ingredient: Menthol 2.0 mg. Non-medicinal ingredients (alphabetical): ..." ("Ingrédient médicinal :" /
+ * "Ingrédients non médicinaux :"), like US Drug Facts' "Active / Inactive ingredients". The second part continues the
+ * same list (SECOND_PART), so it never starts a list.
+ */
+export const HEADING = `(?<!${L})(?<!non[- ]?)(?<!(?:non[- ]?medicinal|inactive|other)\\s)(?:(?:medicinal|active)\\s+)?(?:${INGREDIENT_WORDS})(?:\\s+(?:medicinal|medicinaux|actifs?))?`;
+/** A heading followed by a colon, in folded text: where each language's list starts. */
+export const INGREDIENT_HEADING_COLON = new RegExp(`${HEADING}\\s*:`, 'gu');
+/** The second part of a two-part list ("Non-medicinal ingredients (alphabetical):", "Inactive ingredients:"), in folded text. */
+export const SECOND_PART = /(?<!\p{L})(?:(?:non[- ]?medicinal|inactive|other) ingredients?|ingredients? non[- ]?medicinaux)(?:\s*\([^)]{0,30}\))?\s*:/gu;
 
 /** Labels in several languages repeat the heading; each section (from its heading on), or [] for one language. */
 export function languageSections(text: string): string[] {

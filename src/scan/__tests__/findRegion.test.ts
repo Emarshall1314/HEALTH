@@ -1,4 +1,5 @@
-import { findRegion, textInBox, turnBox, turnOf, unturnBox, type TextBlock } from '../findRegion';
+import { parse } from '../../engine/parse';
+import { findRegion, linesOf, textInBox, turnBox, turnOf, unturnBox, type TextBlock } from '../findRegion';
 
 const b = (text: string, left: number, top: number, right: number, bottom: number): TextBlock => ({ text, frame: { left, top, right, bottom } });
 
@@ -115,5 +116,54 @@ describe('sideways, upside-down and awkward labels', () => {
       expect(r.top).toBeGreaterThan(400);
       expect(r.top).toBeLessThan(500);
     }
+  });
+});
+
+describe('a bilingual Health Canada lozenge bag (Halls), laid out as in a real photo', () => {
+  // The lines where they sit in the owner's photo (1999 x 1125): brand panels on top, then the white box with the
+  // English directions, "Medicinal / Non-medicinal ingredients", cautions, and the same again in French.
+  type Ln = [string, number, number, number, number];
+  const block = (ls: Ln[]): TextBlock & { lines: NonNullable<TextBlock['lines']> } => {
+    const lines = ls.map(([text, left, top, right, bottom]) => ({ text, frame: { left, top, right, bottom } }));
+    return { text: ls.map((l) => l[0]).join('\n'), frame: { left: Math.min(...ls.map((l) => l[1])), top: Math.min(...ls.map((l) => l[2])), right: Math.max(...ls.map((l) => l[3])), bottom: Math.max(...ls.map((l) => l[4])) }, lines };
+  };
+  const HALLS = [
+    block([['HALLS', 465, 40, 655, 90], ['SOOTHE', 515, 108, 625, 130], ['APAISEMENT', 485, 136, 655, 160]]),
+    block([['HALLS', 875, 40, 1075, 90], ['RELIEF', 935, 112, 1020, 136], ['SOULAGEMENT', 880, 143, 1078, 168]]),
+    block([['HALLS', 1300, 40, 1505, 90], ['VITAMIN C', 1340, 116, 1475, 140], ['VITAMINE C', 1335, 146, 1478, 170]]),
+    block([['TEMPORARY RELIEF OF SORE THROAT', 485, 300, 1085, 330], ['AND COUGH', 690, 332, 885, 358], ['SOULAGEMENT TEMPORAIRE DU MAL', 488, 368, 1082, 398], ['DE GORGE ET DE LA TOUX', 605, 398, 990, 425]]),
+    block([['HELPS TO MAINTAIN', 1215, 318, 1530, 345], ['IMMUNE FUNCTION', 1225, 345, 1525, 372], ['AIDENT AU MAINTIEN DES', 1170, 378, 1595, 408], ['FONCTIONS IMMUNITAIRES', 1160, 405, 1605, 440]]),
+    block([
+      ['FOR THE TEMPORARY RELIEF OF SORE THROAT, COUGH AND NASAL CONGESTION.', 322, 458, 1003, 482],
+      ['DIRECTIONS: ADULTS AND CHILDREN 6 YEARS AND OVER, DISSOLVE THREE LOZENGES SLOWLY IN THE MOUTH, ONE AT A TIME. USE AS REQUIRED. MEDICINAL', 322, 487, 1640, 514],
+      ['INGREDIENT: MENTHOL 2.0 mg/LOZENGE. NON-MEDICINAL INGREDIENTS (ALPHABETICAL): FD&C BLUE NO. 1, FD&C RED NO. 40, FD&C YELLOW NO. 5,', 322, 515, 1640, 545],
+      ['FLAVOURS (CARAMEL, HONEY, MINT, VANILLA), GLUCOSE SYRUP, HONEY, MEDIUM CHAIN TRIGLYCERIDES, SOY LECITHIN, SUGAR.', 322, 546, 1410, 576],
+      ['CONTAINS: SOY.', 322, 580, 452, 602],
+    ]),
+    block([
+      ['CAUTION: IF SYMPTOMS ARE SEVERE, WORSEN, PERSIST FOR MORE THAN 2 DAYS, OR ARE ACCOMPANIED BY HIGH FEVER, CONSULT A DOCTOR.', 320, 615, 1540, 650],
+      ['KEEP OUT OF REACH OF CHILDREN. IN CASE OF OVERDOSE, CALL A POISON CONTROL CENTRE OR GET MEDICAL HELP RIGHT AWAY.', 320, 652, 1425, 684],
+    ]),
+    block([
+      ['POUR LE SOULAGEMENT TEMPORAIRE DU MAL DE GORGE, DE LA TOUX ET DE LA CONGESTION NASALE.', 330, 712, 1182, 742],
+      ["MODE D'EMPLOI : ADULTES ET ENFANTS DE 6 ANS ET PLUS : LAISSER FONDRE TROIS PASTILLES LENTEMENT, UNE À LA FOIS, DANS LA BOUCHE, SELON LES", 330, 748, 1595, 780],
+      ['BESOINS.', 330, 780, 400, 800],
+      ['INGRÉDIENT MÉDICINAL : 2,0 mg DE MENTHOL/PASTILLE. INGRÉDIENTS NON MÉDICINAUX : AD&C BLEU Nº 1, AD&C ROUGE Nº 40, AD&C JAUNE Nº 5,', 330, 812, 1570, 848],
+      ['ARÔMES (CARAMEL, MIEL, MENTHE, VANILLE), SIROP DE GLUCOSE, MIEL, TRIGLYCÉRIDES À CHAÎNE MOYENNE, LÉCITHINE DE SOJA, SUCRE.', 340, 848, 1510, 890],
+      ['CONTIENT : SOJA.', 340, 870, 470, 895],
+    ]),
+    block([
+      ["MISE EN GARDE : SI LES SYMPTÔMES SONT SÉVÈRES, S'AGGRAVENT, PERSISTENT PENDANT PLUS DE 2 JOURS OU SONT ACCOMPAGNÉS DE FIÈVRE ÉLEVÉE,", 340, 900, 1605, 950],
+      ['CONSULTER UN MÉDECIN.', 345, 935, 520, 960],
+      ['TENIR HORS DE LA PORTÉE DES ENFANTS. EN CAS DE SURDOSE, COMMUNIQUER IMMÉDIATEMENT AVEC UN CENTRE ANTIPOISON OU UN MÉDECIN.', 345, 975, 1530, 1035],
+    ]),
+  ];
+
+  it('finds the list, and the English list comes out whole: no directions, dose or cautions', () => {
+    const r = findRegion(HALLS, 1999, 1125)!;
+    expect(r.top).toBeLessThan(487);
+    expect(r.bottom).toBeGreaterThan(576);
+    const text = textInBox(linesOf(HALLS), r, 1999, 1125, 'label');
+    expect(parse(text).items.map((i) => i.name)).toEqual(['menthol', 'fd&c blue no. 1', 'fd&c red no. 40', 'fd&c yellow no. 5', 'flavours', 'glucose syrup', 'honey', 'medium chain triglycerides', 'soy lecithin', 'sugar']);
   });
 });

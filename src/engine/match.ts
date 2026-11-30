@@ -36,6 +36,23 @@ function singular(word: string): string {
   return word;
 }
 
+/**
+ * US/Canadian certified colours, however the label writes them: "FD&C Blue No. 1", "FD&C Red #40", "AD&C Bleu nº 1"
+ * (Canada's French labels), "FD & C Yellow No.5 Lake". Every spelling the database might hold, English colour first.
+ */
+const FDC = /^(fd|ad) ?& ?c (blue|bleu|red|rouge|yellow|jaune|green|vert) ?(?:no\.? ?|n[°º] ?|#)?(\d+)( .+)?$/;
+const FDC_COLOUR: Record<string, string> = { blue: 'blue', bleu: 'blue', red: 'red', rouge: 'red', yellow: 'yellow', jaune: 'yellow', green: 'green', vert: 'green' };
+const FDC_FRENCH: Record<string, string> = { blue: 'bleu', red: 'rouge', yellow: 'jaune', green: 'vert' };
+function fdcSpellings(key: string): string[] {
+  const m = FDC.exec(key);
+  if (!m) return [];
+  const en = FDC_COLOUR[m[2]];
+  const n = m[3];
+  const rest = m[4] ?? '';
+  const forms = [`fd&c ${en} ${n}`, `fd&c ${en} no. ${n}`, `fd&c ${en} no ${n}`, `fd&c ${en} no.${n}`, `fd&c ${en} no${n}`, `fd&c ${en} #${n}`, `fd&c ${FDC_FRENCH[en]} ${n}`];
+  return rest ? [...forms.map((f) => f + rest), ...forms] : forms;
+}
+
 /** Name variants to try for an exact hit after the literal name fails. Most specific first. */
 export function variants(key: string): string[] {
   const out: string[] = [];
@@ -43,6 +60,7 @@ export function variants(key: string): string[] {
     const t = v.replace(/\s+/g, ' ').trim();
     if (t.length >= 2 && t !== key && !out.includes(t)) out.push(t);
   };
+  for (const f of fdcSpellings(key)) push(f);
   const parts = key.includes('/') ? key.split('/').map((p) => p.trim()) : [key];
   for (const p of parts) {
     push(p);

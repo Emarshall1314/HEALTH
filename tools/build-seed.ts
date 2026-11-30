@@ -75,6 +75,21 @@ function applyCurated(seed: Seed) {
   return n;
 }
 
+/** Names printed on real labels that the downloaded lists lack (tools/data/synonyms.csv: text, ingredient_id, lang). */
+function applySynonyms(seed: Seed) {
+  const file = join(DATA, 'synonyms.csv');
+  if (!existsSync(file)) return 0;
+  const rows = parseCsv(readFileSync(file, 'utf8'), { columns: true, skip_empty_lines: true }) as Record<string, string>[];
+  let n = 0;
+  for (const r of rows) {
+    if (!seed.ingredients.has(r.ingredient_id)) { console.warn(`  synonyms.csv: unknown id ${r.ingredient_id}`); continue; }
+    seed.addSynonym(r.text, r.ingredient_id, r.lang && r.lang !== 'en' ? 'other-language' : 'common', r.lang || 'en');
+    n++;
+  }
+  console.log(`Label names added: ${n}`);
+  return n;
+}
+
 async function main() {
   const seed = new Seed();
   await loadTaxonomies(seed, { foodCount: arg('food', 1300), beautyCount: arg('beauty', 1300) });
@@ -90,6 +105,7 @@ async function main() {
   await applyEvidence(seed);
   applyDrafts(seed);
   applyCurated(seed);
+  applySynonyms(seed);
 
   // Every flag must cite a source and a date (Phase 2 "done when").
   const bad = [...seed.flags, ...seed.market].filter((f) => !f.source_url || !f.as_of);

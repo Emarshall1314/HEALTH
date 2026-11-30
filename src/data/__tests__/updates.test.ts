@@ -136,6 +136,6 @@ describe('a big bundled update', () => {
     expect(count(user, 'SELECT count(*) n FROM synonyms')).toBe(count(bundled, 'SELECT count(*) n FROM synonyms'));
     expect(count(user, 'SELECT count(*) n FROM synonyms_fts')).toBe(count(user, 'SELECT count(*) n FROM synonyms'));
     const added = diff.synonyms.upsert[0];
-    expect(user.getFirstSync('SELECT ingredient_id FROM synonyms_fts WHERE synonyms_fts MATCH ? AND ingredient_id = ?', `"${String(added.text_normalized).replace(/"/g, '""')}"`, added.ingredient_id)).toBeTruthy();
+    expect(user.getFirstSync('SELECT ingredient_id FROM synonyms_fts WHERE synonyms_fts MATCH ? AND ingredient_id = ?', `"${String(added.text_normalized).replace(/"/g, '""')}"`, String(added.ingredient_id))).toBeTruthy();
   });
 });

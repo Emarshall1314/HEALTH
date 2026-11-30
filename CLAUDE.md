@@ -109,3 +109,11 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   applyDiff writes synonyms in multi-row batches and rebuilds synonyms_fts in one go: never look rows up in the FTS
   table by column (a full scan per row made the 60k-name update take tens of minutes on a phone).
 - "Don't use" on an AI entry (setEntryUsed) sticks: it is never refreshed or re-created; "Use again" undoes it.
+- Health Canada natural health product / drug labels (headings.ts HEADING, SECOND_PART): "Medicinal ingredient: X 2.0 mg/
+  lozenge. Non-medicinal ingredients (alphabetical): ..." (and French "Ingrédient médicinal / Ingrédients non médicinaux")
+  is one list; doses come off names (parse DOSE); caution/directions/storage sentences are never list (parse NOT_LIST).
+  FD&C / AD&C colours match in any spelling ("No. 1", "#1", "nº 1", French colour words; match.fdcSpellings).
+- Seed: label text the crowd lists picked up as ingredients ("Caution", "Contains", "FD&C") is filtered
+  (taxonomies LABEL_TEXT); names real labels use that the downloads lack go in tools/data/synonyms.csv.
+- Ingredients looked up online are named as on the label (resolver createFromIdentity), the source's name kept as a
+  synonym; for a shared name the bundled entry beats a looked-up 'u-' one (sqliteStore findExact).

@@ -27,6 +27,11 @@ const KEEP_LANGS = ['en', 'fr', 'es', 'de', 'it', 'nl', 'pt', 'pl', 'cs', 'sk', 
   'fi', 'nb', 'no', 'is', 'et', 'lv', 'lt', 'mt', 'ca', 'ga', 'tr', 'ru', 'uk', 'xx'];
 /** Beauty names used on at least this many products but missing from the taxonomy become entries of their own. */
 const MIN_NEW_NAME_PRODUCTS = 10;
+/**
+ * Label text that the shoppers' lists picked up as an "ingredient" ("Caution", "Keep Out Of Reach Of Children",
+ * "Inactive Ingredients Water", "FD&C"). Never an entry: on a label it would match a warning and score it.
+ */
+const LABEL_TEXT = /\b(ingredients?|ingredientes?|ingredienti|contains?|may contain|keep out|reach of children|external use|avoid contact|if in eyes|discontinue|cautions?|warnings?|directions|from farming|issus de|du total)\b|^(fd|ad|d) ?& ?c$/i;
 const UNDISCLOSED = new Set([
   'en:flavouring', 'en:natural-flavouring', 'en:artificial-flavouring', 'en:natural-and-artificial-flavouring',
   'en:fragrance', 'en:parfum', 'en:perfume', 'en:aroma',
@@ -199,7 +204,7 @@ export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
 
   // ---- food ingredients: top N by use ----
   const foodTags = Object.keys(offIng)
-    .filter((t) => offIng[t].name?.en)
+    .filter((t) => offIng[t].name?.en && !LABEL_TEXT.test(offIng[t].name!.en))
     .sort((a, b) => (offCounts!.get(b) ?? 0) - (offCounts!.get(a) ?? 0))
     .slice(0, opts.foodCount);
   for (const t of UNDISCLOSED) if (offIng[t] && !foodTags.includes(t)) foodTags.push(t);
@@ -227,7 +232,7 @@ export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
 
   // ---- personal-care ingredients: top N by use ----
   const beautyTags = Object.keys(obfIng)
-    .filter((t) => (obfIng[t].name?.en ?? '').trim().length >= 3) // junk tags like "p"
+    .filter((t) => (obfIng[t].name?.en ?? '').trim().length >= 3 && !LABEL_TEXT.test(obfIng[t].name!.en)) // junk tags like "p"
     .sort((a, b) => (obfCounts.get(b) ?? 0) - (obfCounts.get(a) ?? 0))
     .slice(0, opts.beautyCount);
   for (const t of UNDISCLOSED) if (obfIng[t] && !beautyTags.includes(t)) beautyTags.push(t);
@@ -254,7 +259,7 @@ export async function loadTaxonomies(seed: Seed, opts: SelectionOptions) {
   for (const [tag, c] of [...obfMissing].sort((a, b) => b[1] - a[1])) {
     if (c < MIN_NEW_NAME_PRODUCTS || inFood(tag) || offAdd[tag]) continue;
     const name = (spelled?.get(tag) ?? tagSlug(tag).replace(/-/g, ' ')).replace(/\s+/g, ' ').trim();
-    if (!/^[a-z]{2}:[a-z]/.test(tag) || name.length < 4 || name.length > 80 || /[%:;,]|\d{3,}/.test(name) || !/[a-z]{3}/i.test(name)) continue;
+    if (LABEL_TEXT.test(name) || !/^[a-z]{2}:[a-z]/.test(tag) || name.length < 4 || name.length > 80 || /[%:;,]|\d{3,}/.test(name) || !/[a-z]{3}/i.test(name)) continue;
     const ing = seed.add(base({
       id: tagSlug(tag), canonical_name: titleCase(name), inci_name: name.toUpperCase(), category: 'cosmetic ingredient', domains: 'topical',
       history_of_use: 'long_commercial', evidence_level: 'none', frequency: c, sourceTags: [tag],

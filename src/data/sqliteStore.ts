@@ -27,10 +27,11 @@ export class SqliteStore implements IngredientStore {
   }
   findExact(n: string) {
     // A name can belong to two entries ("stearic acid": its own entry and E570 "fatty acids"): the entry with that
-    // name wins, and rejected entries never do.
+    // name wins, and rejected entries never do. The bundled database beats an entry the app looked up online ('u-')
+    // when both know a name, so a later database that learns the name takes over.
     const r = this.db.prepare(`SELECT s.ingredient_id FROM synonyms s JOIN ingredients i ON i.id = s.ingredient_id
       WHERE s.text_normalized = ? AND i.status != 'rejected'
-      ORDER BY lower(i.canonical_name) = ? DESC, lower(coalesce(i.inci_name, '')) = ? DESC, s.rowid LIMIT 1`).get(n, n, n) as Row | undefined;
+      ORDER BY lower(i.canonical_name) = ? DESC, lower(coalesce(i.inci_name, '')) = ? DESC, i.id LIKE 'u-%' ASC, s.rowid LIMIT 1`).get(n, n, n) as Row | undefined;
     return r ? this.getIngredient(r.ingredient_id as string) : undefined;
   }
   findByENumber(e: string) {

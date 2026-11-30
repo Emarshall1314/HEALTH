@@ -247,3 +247,23 @@ describe('commas the reader dropped, real database', () => {
     }
   });
 });
+
+describe('Halls lozenges (Health Canada natural health product), real database', () => {
+  const db = seedCopy();
+  beforeAll(async () => { await migrate(db); });
+  const run = (text: string) => analyse({ ingredientsText: text, useType: 'ingested', homeMarket: 'CA', today: '2026-11-30' }, ingredientStore(db)).matches
+    .map((m) => [m.item.name, m.ingredient?.canonical_name ?? null]);
+
+  it('every ingredient is recognised, the colours by their FD&C / AD&C names, nothing invented from the caution', () => {
+    const en = run('MEDICINAL INGREDIENT: MENTHOL 2.0 mg/LOZENGE. NON-MEDICINAL INGREDIENTS (ALPHABETICAL): FD&C BLUE NO. 1, FD&C RED NO. 40, FD&C YELLOW NO. 5, FLAVOURS (CARAMEL, HONEY, MINT, VANILLA), GLUCOSE SYRUP, HONEY, MEDIUM CHAIN TRIGLYCERIDES, SOY LECITHIN, SUGAR. CONTAINS: SOY. CAUTION: IF SYMPTOMS ARE SEVERE, WORSEN, OR PERSIST, CONSULT A DOCTOR.');
+    expect(en.filter(([, c]) => !c)).toEqual([]);
+    expect(Object.fromEntries(en)).toMatchObject({ 'fd&c blue no. 1': 'Brilliant blue FCF', 'fd&c red no. 40': 'Allura red', 'fd&c yellow no. 5': 'Tartrazine', 'medium chain triglycerides': 'MCT oil' });
+    const fr = run('INGRÉDIENT MÉDICINAL : 2,0 mg DE MENTHOL/PASTILLE. INGRÉDIENTS NON MÉDICINAUX : AD&C BLEU Nº 1, AD&C ROUGE Nº 40, AD&C JAUNE Nº 5, SIROP DE GLUCOSE, MIEL, TRIGLYCÉRIDES À CHAÎNE MOYENNE, LÉCITHINE DE SOJA, SUCRE.');
+    expect(fr.filter(([, c]) => !c)).toEqual([]);
+    expect(Object.fromEntries(fr)).toMatchObject({ 'ad&c bleu nº 1': 'Brilliant blue FCF', 'triglycerides a chaine moyenne': 'MCT oil' });
+  });
+
+  it('label words are not ingredients in the database', () => {
+    for (const w of ['caution', 'contains', 'directions', 'fd&c', 'keep out of reach of children', 'inactive ingredients']) expect(ingredientStore(db).findExact(w)).toBeUndefined();
+  });
+});

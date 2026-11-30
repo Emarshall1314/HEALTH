@@ -1,11 +1,11 @@
 // Ingredient-list parser. Pure: string in, tree out.
-import { INGREDIENT_WORDS } from './headings';
+import { HEADING, SECOND_PART } from './headings';
 import { normalize } from './normalize';
 import type { ParsedItem, ParseResult } from './types';
 
-const LEADING_HEADERS = new RegExp(`^.*?(?<!\\p{L})(?:${INGREDIENT_WORDS})\\s*:\\s*`, 'u');
+const LEADING_HEADERS = new RegExp(`^.*?${HEADING}\\s*:\\s*`, 'u');
 /** A second heading (another language's list). */
-const LATER_HEADING = new RegExp(`(?<!\\p{L})(?:${INGREDIENT_WORDS})\\s*:`, 'u');
+const LATER_HEADING = new RegExp(`${HEADING}\\s*:`, 'u');
 
 const MINOR_MARKERS = [
   /contains\s+(?:\d+(?:\.\d+)?\s*%|two percent)\s+or\s+less\s+of(?:\s+the\s+following)?\s*:?/g,
@@ -80,8 +80,21 @@ export function splitTopLevel(text: string): string[] {
   return parts.map((p) => p.trim()).filter((p) => p.length > 0);
 }
 
+/**
+ * A medicinal ingredient's dose: "menthol 2.0 mg/lozenge", "2.0 mg de menthol/pastille", "zinc 10 mg per tablet".
+ * The amount and the "per lozenge" go; the name stays.
+ */
+const DOSE_UNIT = '(?:mg|mcg|µg|ug|g|iu|ui|ml)';
+const PER_DOSE = '(?:lozenges?|pastilles?|tablets?|comprimes?|capsules?|gelules?|caplets?|softgels?|doses?|servings?|portions?|sachets?|drops?|gouttes?|sprays?|pulverisations?|chews?|gummies|gummy|jujubes?)';
+const DOSE = new RegExp(`\\s*\\b\\d+(?:[.,]\\d+)?\\s*${DOSE_UNIT}\\b(?:\\s*(?:\\/|per|par)\\s*${PER_DOSE}\\b)?`, 'g');
+const LEADING_DOSE = new RegExp(`^\\d+(?:[.,]\\d+)?\\s*${DOSE_UNIT}\\s+(?:de |d'|of )?`);
+const TRAILING_PER = new RegExp(`\\s*(?:\\/|\\bper\\b|\\bpar\\b)\\s*${PER_DOSE}$`);
+
 function cleanName(s: string): string {
   return s
+    .replace(LEADING_DOSE, '')
+    .replace(DOSE, '')
+    .replace(TRAILING_PER, '')
     .replace(/^(and|&|or|ou|et|und|y)\s+/, '') // "and" in English, French, German, Spanish
     .replace(/\s+in varying proportions\b/, '')
     .replace(/\s+(?:added\s+)?to (?:preserve|protect|maintain|retain) [a-z ]+$/, '')
@@ -174,6 +187,8 @@ const COLORANT = /^(?:ci \d{5}|e1[0-8]\d\b)|\b(?:iron oxides?|titanium dioxide|m
 
 export function parse(labelText: string): ParseResult {
   let text = normalize(linesToCommas(labelText));
+  // A dose with a decimal comma ("2,0 mg de menthol") is one number, not two items.
+  text = text.replace(new RegExp(`(\\d),\\s?(\\d+)\\s*(${DOSE_UNIT})\\b`, 'g'), '$1.$2 $3');
   const shade = extractShades(text);
   if (shade) text = shade.text;
 
@@ -190,8 +205,9 @@ export function parse(labelText: string): ParseResult {
   const shadeNames = colourList ? mayContain.splice(0) : [];
   for (const re of TAIL_BOILERPLATE) text = text.replace(re, ' ');
 
-  // "Active ingredients: X. Inactive ingredients: Y" is one list
-  text = text.replace(/\.?\s*\b(?:inactive|other) ingredients\s*:/g, ',');
+  // "Active ingredients: X. Inactive ingredients: Y" / "Medicinal ingredient: X. Non-medicinal ingredients: Y" is one
+  // list. With no first heading (cut off, or not printed) the second part's heading starts the list.
+  text = text.replace(new RegExp(`\\.?\\s*(?:${SECOND_PART.source})`, 'gu'), (m, offset: number) => (LATER_HEADING.test(text.slice(0, offset)) ? ', ' : ' ingredients: '));
   const hadHeader = LEADING_HEADERS.test(text);
   text = text.replace(LEADING_HEADERS, '').replace(/^(ingredients?|inci)\s*[,-]\s*/, '');
   // No "Ingredients:" header: it may be cut off at the edge of the photo ("... handkrem. Ingredi ua, coco-caprylate,").
@@ -210,7 +226,7 @@ export function parse(labelText: string): ParseResult {
   const kept: string[] = [];
   splitSentences(text).forEach((sentence, i) => {
     const named = /^([a-z][a-z &'-]{2,30}):\s*(.+)$/.exec(sentence);
-    if (named && !/^contains?\b/.test(named[1]) && named[2].includes(',')) {
+    if (named && !NOT_LIST.test(named[1]) && named[2].includes(',')) {
       kept.push(`${named[1]} (${named[2]})`);
     } else if (i === 0 || MINOR_MARKERS.some((re) => { re.lastIndex = 0; return re.test(sentence); }) || (kept.length > 0 && listLike(sentence))) {
       // The first sentence, a "Contains 2% or less of: ..." continuation, or more list after a full stop that was
@@ -254,9 +270,12 @@ export function parse(labelText: string): ParseResult {
  * Split on ". " between sentences. A period after a 1–2 letter word is an
  * abbreviation ("s. thermophilus", "no. 3"), not a sentence end. Ignores periods inside parens.
  */
+/** Label sections that are never more of the list, in English and French ("Caution: if symptoms..., consult a doctor"). */
+const NOT_LIST = /^(contains?|contient|may contain|allergens?|warnings?|cautions?|mise en garde|avertissements?|precautions?|directions|dosage|dose|mode d'emploi|how to use|uses?|indications?|recommended use|usage recommande|store|storage|conservation|keep|tenir|made|produced|packed|distributed|best before|for the temporary relief|pour le soulagement)\b/;
+
 /** Reads like more of an ingredient list (several commas, short pieces), not a sentence of prose. */
 function listLike(sentence: string): boolean {
-  if (/^(contains?|may contain|allergens?|warnings?|cautions?|directions|how to use|store|keep|made|produced|packed|distributed|best before)\b/.test(sentence)) return false;
+  if (NOT_LIST.test(sentence)) return false;
   const parts = sentence.split(',').map((p) => p.trim()).filter(Boolean);
   if (parts.length < 3) return false;
   const words = parts.map((p) => p.split(/\s+/).length);

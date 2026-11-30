@@ -47,13 +47,19 @@ function isRejected(db: AppDb, idn: Identity): boolean {
   );
 }
 
+/** The label's own wording, as a name ("medium chain triglycerides" -> "Medium Chain Triglycerides"). */
+const asName = (raw: string) => raw.trim().replace(/\b\w/g, (c) => c.toUpperCase());
+
 function createFromIdentity(db: AppDb, raw: string, idn: Identity): string {
-  let id = `u-${slug(idn.canonicalName)}`;
-  for (let i = 2; db.getFirstSync('SELECT 1 FROM ingredients WHERE id = ?', id); i++) id = `u-${slug(idn.canonicalName)}-${i}`;
+  // Named as on your label, not as the lookup source calls it (PubChem: "medium chain triglycerides" is "Medium chain
+  // fatty acid oil"); the source's name is kept as another name for it.
+  const name = /\p{L}{3}/u.test(raw) ? asName(raw) : idn.canonicalName;
+  let id = `u-${slug(name)}`;
+  for (let i = 2; db.getFirstSync('SELECT 1 FROM ingredients WHERE id = ?', id); i++) id = `u-${slug(name)}-${i}`;
   db.runSync(
     `INSERT INTO ingredients (id, canonical_name, e_number, cas_number, category, domains, evidence_level, history_of_use, undisclosed_mixture, status, origin, rubric_version, source_url)
      VALUES (?,?,?,?,?,?,'none','long_commercial',0,'provisional','OFF',?,?)`,
-    id, idn.canonicalName, idn.eNumber ?? null, idn.cas ?? null, 'identified online', idn.domains, defaultRubric.version, idn.sourceUrl,
+    id, name, idn.eNumber ?? null, idn.cas ?? null, 'identified online', idn.domains, defaultRubric.version, idn.sourceUrl,
   );
   for (const n of [raw, idn.canonicalName, ...idn.synonyms]) addSynonym(db, n, id, 'learned');
   const { flags, market } = hazardsFor(syncAdapter(db as SQLiteDatabase), id, { cas: idn.cas, eNumber: idn.eNumber, names: [raw, idn.canonicalName, ...idn.synonyms] });
@@ -152,7 +158,7 @@ export async function resolvePending(db: AppDb, opts: { fetchImpl?: typeof fetch
         }, now, fetchImpl);
         // No identity and no cited evidence: probably a misread word. Don't invent an entry for it.
         if (!id && (v.evidence.evidence_level !== 'none' || v.evidence.flags.length > 0) && v.sources.length > 0) {
-          id = createFromIdentity(db, u.raw_text, { canonicalName: u.raw_text.replace(/\b\w/g, (c) => c.toUpperCase()), domains: v.evidence.domains, sourceUrl: v.sources[0], synonyms: [], context: [] });
+          id = createFromIdentity(db, u.raw_text, { canonicalName: asName(u.raw_text), domains: v.evidence.domains, sourceUrl: v.sources[0], synonyms: [], context: [] });
         }
         if (id) {
           if (applyEvidence(db, id, v, llm, now)) report.aiAssessed++;

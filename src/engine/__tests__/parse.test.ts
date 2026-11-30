@@ -228,3 +228,33 @@ describe('headings in other languages', () => {
     expect(languageSections(text)).toEqual(['Ingrediënten: suiker, zout.', 'Ingrédients: sucre, sel.']);
   });
 });
+
+describe('Health Canada natural health products: medicinal and non-medicinal ingredients', () => {
+  const EN = 'DIRECTIONS: ADULTS AND CHILDREN 6 YEARS AND OVER, DISSOLVE THREE LOZENGES SLOWLY IN THE MOUTH, ONE AT A TIME. USE AS REQUIRED. MEDICINAL\nINGREDIENT: MENTHOL 2.0 mg/LOZENGE. NON-MEDICINAL INGREDIENTS (ALPHABETICAL): FD&C BLUE NO. 1, FD&C RED NO. 40, FD&C YELLOW NO. 5,\nFLAVOURS (CARAMEL, HONEY, MINT, VANILLA), GLUCOSE SYRUP, HONEY, MEDIUM CHAIN TRIGLYCERIDES, SOY LECITHIN, SUGAR.\nCONTAINS: SOY.\nCAUTION: IF SYMPTOMS ARE SEVERE, WORSEN, PERSIST FOR MORE THAN 2 DAYS, OR ARE ACCOMPANIED BY HIGH FEVER, CONSULT A DOCTOR.';
+  const FR = "INGRÉDIENT MÉDICINAL : 2,0 mg DE MENTHOL/PASTILLE. INGRÉDIENTS NON MÉDICINAUX : AD&C BLEU Nº 1, AD&C ROUGE Nº 40, AD&C JAUNE Nº 5,\nARÔMES (CARAMEL, MIEL, MENTHE, VANILLE), SIROP DE GLUCOSE, MIEL, TRIGLYCÉRIDES À CHAÎNE MOYENNE, LÉCITHINE DE SOJA, SUCRE.\nCONTIENT : SOJA.\nMISE EN GARDE : SI LES SYMPTÔMES SONT SÉVÈRES, S'AGGRAVENT, CONSULTER UN MÉDECIN.";
+
+  it('one list from both parts, the dose taken off the medicinal ingredient, and the caution left out', () => {
+    expect(names(EN)).toEqual(['menthol', 'fd&c blue no. 1', 'fd&c red no. 40', 'fd&c yellow no. 5', 'flavours', 'glucose syrup', 'honey', 'medium chain triglycerides', 'soy lecithin', 'sugar']);
+    expect(parse(EN).items.find((i) => i.name === 'flavours')!.children.map((c) => c.name)).toEqual(['caramel', 'honey', 'mint', 'vanilla']);
+  });
+
+  it('the French list too ("2,0 mg de menthol/pastille" is menthol)', () => {
+    expect(names(FR)).toEqual(['menthol', 'ad&c bleu nº 1', 'ad&c rouge nº 40', 'ad&c jaune nº 5', 'aromes', 'sirop de glucose', 'miel', 'triglycerides a chaine moyenne', 'lecithine de soja', 'sucre']);
+  });
+
+  it('English and French are two sections, split at the medicinal heading, never at the non-medicinal one', () => {
+    const secs = languageSections(`${EN}\n${FR}`);
+    expect(secs).toHaveLength(2);
+    expect(secs[0]).toMatch(/^MEDICINAL\s+INGREDIENT: MENTHOL/);
+    expect(secs[1]).toMatch(/^INGRÉDIENT MÉDICINAL/);
+  });
+
+  it('a list with only the non-medicinal heading starts there; US Drug Facts still joins active and inactive', () => {
+    expect(names('Lozenge. Non-medicinal ingredients: sugar, glucose syrup, menthol.')).toEqual(['sugar', 'glucose syrup', 'menthol']);
+    expect(names('Active ingredient: Zinc oxide 20%. Inactive ingredients: water, glycerin.')).toEqual(['zinc oxide', 'water', 'glycerin']);
+  });
+
+  it('doses come off the name: "per tablet", units, a decimal comma', () => {
+    expect(names('Medicinal ingredients: Zinc 10 mg per tablet, Vitamin C 250 mg, Vitamin D3 1000 IU. Non-medicinal ingredients: cellulose.')).toEqual(['zinc', 'vitamin c', 'vitamin d3', 'cellulose']);
+  });
+});
