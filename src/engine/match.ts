@@ -259,6 +259,12 @@ function partial(words: string[], known: (seg: string) => boolean): { segs: stri
  * unknown when it looks like the start of a separate chemical name (a salt word plus at least one more word),
  * as long as the known parts are at least two words: so "organic cane sugar syrup" is never cut up.
  */
+/**
+ * Label words the reader ran into a list ("sodium bisulfite contains: sulfites", "/ingredients spring water"): a place
+ * to split, then dropped. (They used to split only because the database wrongly held them as ingredients.)
+ */
+const LABEL_WORD = /^\/?(?:contains?|contient|ingredients?|ingredientes|ingredienti|zutaten|allergens?|inci):?$/;
+
 export function splitRunTogether(item: ParsedItem, store: IngredientStore, opts: { allKnown?: boolean } = {}): ParsedItem[] | null {
   // A bracket the parser left in the name ("parfum (fragrance)") is a gloss: drop it.
   const words = normalizeName(item.name.replace(/\([^()]*\)/g, ' ')).split(' ').filter(Boolean);
@@ -275,7 +281,7 @@ export function splitRunTogether(item: ParsedItem, store: IngredientStore, opts:
     }
   }
   if (words.length < 3 || words.length > 80) return null; // a whole list whose dots or bullets the reader dropped can be long
-  const known = (seg: string) => !!store.findExact(seg) || !!store.findExact(normalizeName(seg)) || variants(seg).some((v) => !!store.findExact(v));
+  const known = (seg: string) => LABEL_WORD.test(seg) || !!store.findExact(seg) || !!store.findExact(normalizeName(seg)) || variants(seg).some((v) => !!store.findExact(v));
   type Path = { segs: string[]; unknown: number; single?: boolean };
   const cost = (p: Path) => p.segs.length + p.unknown * 3;
   const best: (Path | null)[] = [{ segs: [], unknown: 0 }, ...words.map(() => null)];
@@ -299,7 +305,9 @@ export function splitRunTogether(item: ParsedItem, store: IngredientStore, opts:
   let end = 0;
   const ends = path.segs.map((p) => (end += p.split(' ').length));
   if (glossAt.some((g) => !ends.includes(g))) return null;
-  return path.segs.map((p, k) => ({ raw: p, name: p, ...(item.minor && { minor: true }), ...(item.shade && { shade: true }), children: item.children.filter((_, c) => glossAt[c] === ends[k]) }));
+  const pieces = path.segs.map((p, k) => ({ raw: p, name: p, ...(item.minor && { minor: true }), ...(item.shade && { shade: true }), children: item.children.filter((_, c) => glossAt[c] === ends[k]) }));
+  const kept = pieces.filter((p) => !LABEL_WORD.test(p.name));
+  return kept.length ? kept : null;
 }
 
 export function match(items: ParsedItem[], store: IngredientStore, rubric: Rubric = defaultRubric): MatchResult[] {
@@ -321,8 +329,10 @@ function matchList(items: ParsedItem[], store: IngredientStore, rubric: Rubric, 
       const lastWords = alternatives[alternatives.length - 1].split(' ');
       const head = lastWords.length > 1 ? lastWords[lastWords.length - 1] : '';
       const named = alternatives.map((a, k) => (k < alternatives.length - 1 && head && !a.includes(' ') && store.findExact(`${a} ${head}`) ? `${a} ${head}` : a));
-      const alts = named.map((a) => matchOne({ ...i, raw: a, name: a, children: [] }, store, rubric, budget));
-      if (alts.every((a) => a.ingredient && a.method !== 'fuzzy')) return alts;
+      // A label word read into the list ("contains or olive oil", from "contains 2% or less of") is dropped.
+      const real = named.filter((a) => !LABEL_WORD.test(a));
+      const alts = real.map((a) => matchOne({ ...i, raw: a, name: a, children: [] }, store, rubric, budget));
+      if (alts.length && alts.every((a) => a.ingredient && a.method !== 'fuzzy')) return alts;
     }
     const parts = splitRunTogether(i, store, { allKnown: !!m.ingredient });
     return parts ? parts.map((p) => matchOne(p, store, rubric, budget)) : [m];

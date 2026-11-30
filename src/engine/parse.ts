@@ -111,7 +111,8 @@ function parseItem(raw: string, minor: boolean): ParsedItem | null {
   let head = text;
   let inner: string | undefined;
   const open = text.indexOf('(');
-  const colonFirst = colon && (open < 0 || text.indexOf(':') < open);
+  // "... contains: sulfites" is an allergen note the reader ran in, not a group named "... contains".
+  const colonFirst = colon && (open < 0 || text.indexOf(':') < open) && !/\b(?:contains?|contient)$/.test(colon[1].trim());
   if (colonFirst) {
     head = colon[1];
     inner = colon[2];

@@ -230,6 +230,11 @@ describe('commas the reader dropped, real database', () => {
     expect(leafNames('Ingredients: tea (water, citric acid natural flavors)')).toEqual(['water', 'citric acid', 'natural flavors']);
   });
 
+  it('label words run into the list ("contains:", "/ingredients") split it and are dropped', () => {
+    expect(leafNames('Ingredients: lime oil, sodium benzoate, sodium bisulfite contains: sulfites')).toEqual(['lime oil', 'sodium benzoate', 'sodium bisulfite', 'sulfites']);
+    expect(leafNames('Ingredients: water, contains or olive oil, onions')).toEqual(['water', 'olive oil', 'onions']);
+  });
+
   it('an INCI list whose dots the reader dropped is split, brackets staying with their name', () => {
     expect(leafNames('Ingredients: aqua (water) sodium laureth sulfate glycerin cocamidopropyl betaine parfum (fragrance) sodium chloride'))
       .toEqual(['water', 'sodium laureth sulfate', 'glycerin', 'cocamidopropyl betaine', 'parfum', 'sodium chloride']);
