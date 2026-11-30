@@ -70,7 +70,7 @@ async function one(c: Cand): Promise<Row | null> {
   return { code: c.code, lc: c.lc, ...(c.src && { src: c.src }), truth: truth.ids.size, region: !!region, app: hit(app), whole: hit(whole), extra: [...app].filter((x) => !truth.ids.has(x)).length, appText, truthText: c.text };
 }
 
-(async () => {
+if (require.main === module) void (async () => {
   const rows: Row[] = [];
   let next = 0;
   let done = 0;
