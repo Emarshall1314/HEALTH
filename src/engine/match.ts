@@ -75,7 +75,7 @@ export interface MatchBudget { spell: number }
 const spellBudget = (rubric: Rubric): MatchBudget => ({ spell: rubric.matching.spell_budget_per_list ?? defaultRubric.matching.spell_budget_per_list });
 
 export function matchOne(item: ParsedItem, store: IngredientStore, rubric: Rubric = defaultRubric, budget: MatchBudget = spellBudget(rubric)): MatchResult {
-  const children = item.children.map((c) => matchOne(c, store, rubric, budget));
+  const children = matchList(item.children, store, rubric, budget);
   const key = normalizeName(item.name);
   const base = { item, children };
 
@@ -186,6 +186,12 @@ export function edgeClipGuess(key: string, store: IngredientStore): { ing: Ingre
 
 /** Salt and other prefix words that begin a separate chemical name. */
 const SALT_PREFIX = /^(sodium|potassium|calcium|magnesium|ammonium|zinc|disodium|trisodium|tetrasodium|dipotassium|tripotassium|aluminum|aluminium|peg|ppg)$/;
+/**
+ * Words that finish (or start) a longer name rather than stand alone: "cherry juice concentrate", "corn masa flour",
+ * "brown sugar syrup", "beef bone extract". And joining words ("or" is also French for gold). Never a one-word piece.
+ */
+const NOT_ALONE = /^(concentrate|concentrated|extract|extracts|puree|juice|juices|syrup|flour|meal|butter|broth|stock|fibre|fiber|powder|oil|oils|fat|fats|bran|bone|paste|sauce|solids|protein|proteins|starch|seed|seeds|masa|cider|leaf|leaves|root|peel|zest|pulp|flakes|chips|pieces|bits|natural|organic|dried|whole|raw|plain|pure|color|colour|colors|colours|preservative|preservatives|emulsifier|antioxidant|stabilizer|stabiliser|thickener|flavor|flavour|flavors|flavours|or|and|et|ou|y|o|de|di|und|oder|en|with|of|and\/or|et\/ou|sodium|potassium|calcium|magnesium|ammonium|aluminum|aluminium|zinc|ferric|ferrous|sulfate|sulphate|phosphate|chloride|carbonate|bicarbonate|citrate|lactate|oxide|hydroxide|nitrate|nitrite|benzoate|sorbate|propionate|acetate|gluconate|stearate|silicate|alginate|caseinate|glutamate)$/;
+const JOINER = /^(or|and|et|ou|y|o|und|oder|and\/or|et\/ou|with|of)$/;
 
 /**
  * Crowd-entered lists sometimes miss a comma: "tetrasodium etidronate tetrasodium edta" is two ingredients.
@@ -198,28 +204,34 @@ export function splitRunTogether(item: ParsedItem, store: IngredientStore, opts:
   const words = normalizeName(item.name).split(' ').filter(Boolean);
   if (words.length < 3 || words.length > 14) return null;
   const known = (seg: string) => !!store.findExact(seg) || variants(seg).some((v) => !!store.findExact(v));
-  type Path = { segs: string[]; unknown: number };
+  type Path = { segs: string[]; unknown: number; single?: boolean };
   const cost = (p: Path) => p.segs.length + p.unknown * 3;
   const best: (Path | null)[] = [{ segs: [], unknown: 0 }, ...words.map(() => null)];
   for (let end = 1; end <= words.length; end++) {
     for (let start = Math.max(0, end - 6); start < end; start++) {
       const prev = best[start];
-      if (!prev || end - start < 2) continue;
+      if (!prev) continue;
       const seg = words.slice(start, end).join(' ');
+      const single = end - start === 1;
       let next: Path | null = null;
-      if (known(seg)) next = { segs: [...prev.segs, seg], unknown: prev.unknown };
-      else if (prev.unknown === 0 && SALT_PREFIX.test(words[start]) && !(start === 0 && end === words.length)) next = { segs: [...prev.segs, seg], unknown: 1 };
+      // A one-word piece ("pork salt dextrose") only when every piece is known, never next to an unknown one.
+      if (single) { if (prev.unknown === 0 && !NOT_ALONE.test(seg) && known(seg)) next = { segs: [...prev.segs, seg], unknown: 0, single: true }; } else if (!JOINER.test(words[start]) && !JOINER.test(words[end - 1]) && known(seg)) next = { segs: [...prev.segs, seg], unknown: prev.unknown, single: prev.single };
+      else if (!single && prev.unknown === 0 && !prev.single && SALT_PREFIX.test(words[start]) && !(start === 0 && end === words.length)) next = { segs: [...prev.segs, seg], unknown: 1 };
       if (next && (!best[end] || cost(next) < cost(best[end]!))) best[end] = next;
     }
   }
   const path = best[words.length];
-  if (!path || path.segs.length < 2 || path.segs.length === path.unknown) return null;
+  if (!path || path.segs.length < 2 || path.segs.length === path.unknown || (path.single && path.unknown)) return null;
   if (opts.allKnown && path.unknown) return null;
   return path.segs.map((p) => ({ raw: p, name: p, ...(item.minor && { minor: true }), ...(item.shade && { shade: true }), children: [] }));
 }
 
 export function match(items: ParsedItem[], store: IngredientStore, rubric: Rubric = defaultRubric): MatchResult[] {
-  const budget = spellBudget(rubric);
+  return matchList(items, store, rubric, spellBudget(rubric));
+}
+
+/** One list (the top level, or what's in a bracket), with missing commas and alternatives sorted out. */
+function matchList(items: ParsedItem[], store: IngredientStore, rubric: Rubric, budget: MatchBudget): MatchResult[] {
   return items.flatMap((i) => {
     const m = matchOne(i, store, rubric, budget);
     // A close-but-not-exact match can hide a missing comma ("tetrasodium etidronate tetrasodium edta" is close to

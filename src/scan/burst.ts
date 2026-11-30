@@ -1,6 +1,6 @@
 // Hold-to-burst on a rounded bottle: several stills taken while the bottle turns. Each is read on the phone,
 // the ingredient list found in it (no crop step), and the readings joined in order. Pure: OCR results in, text out.
-import { findRegion, textInBox, type Box } from './findRegion';
+import { findRegion, linesOf, textInBox, type Box } from './findRegion';
 import { mergeReadings } from './mergeText';
 
 export interface BurstReading {
@@ -13,9 +13,9 @@ export interface BurstResult { text: string; used: number; skipped: number; adde
 
 /** The list part of one photo: the text inside the region found around it, else everything read. */
 export function listTextOf(r: BurstReading): string {
-  const region = findRegion(r.blocks.map((b) => ({ text: b.text, frame: b.frame })), r.width, r.height, 'label');
-  const lines = r.blocks.flatMap((b) => b.lines.map((l) => ({ text: l.text, frame: l.frame })));
-  return region ? textInBox(lines, region) : r.blocks.map((b) => b.text).join('\n');
+  const region = findRegion(r.blocks, r.width, r.height, 'label');
+  const lines = linesOf(r.blocks);
+  return region ? textInBox(lines, region, r.width, r.height) : r.blocks.map((b) => b.text).join('\n');
 }
 
 /** Shows part of an ingredient list: at least two commas (a photo of the back of the bottle has none). */

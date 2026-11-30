@@ -25,7 +25,7 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
 - `EXPO_OFFLINE=1 npx expo install <pkg>` when api.expo.dev is unreachable
 - APK is arm64-v8a only (app.json expo-build-properties `buildArchs`); add `x86_64` there to run on an emulator.
 - `npx expo run:android` builds and installs over USB; `npx eas-cli@latest build -p android --profile preview` builds an APK in the cloud
-- `npm run seed` / `seed:check` / `seed:bundle` / `update:keygen` / `update:make`: see tools/README.md
+- `npm run seed` / `seed:check` / `seed:bundle` / `update:keygen` / `update:make`: see tools/README.md · `npm run ocr:sample` / `ocr:eval`: tools/ocr-eval/README.md
 
 ## Deviations from SPEC.md (deliberate)
 - Camera: `expo-camera` (SDK-matched, ML Kit barcode scanning on Android) instead of react-native-vision-camera.
@@ -89,5 +89,12 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   crop) joins the new reading to the current text with src/scan/mergeText.ts (items lined up, complete reading kept).
   Holding the shutter in label mode takes a burst (src/ui/Camera.tsx, a still every 700 ms, max 8) that app/burst.tsx
   reads, finds the list in (no crop) and joins in order (src/scan/burst.ts); one photo goes to the normal crop.
+- Label reading is measured on real shoppers' photos: `npm run ocr:sample` then `npm run ocr:eval` (tools/ocr-eval/README.md;
+  Open Food Facts' Google Vision readings through the app's own find/parse/match, scored against the typed lists).
+  Run it before and after any change to src/scan or parse/match. findRegion/textInBox take the reader's lines tagged
+  with their block (linesOf): blocks keep their own line order (columns stay apart), and the step between lines gives
+  the text direction (sideways / upside down). Headings in all EU languages live in src/engine/headings.ts.
+  A missing comma between known ingredients is split (match.splitRunTogether), never into one-word pieces that end a
+  longer name (NOT_ALONE). Photos are taken without the shutter sound; the crop step re-reads the box (src/scan/reread.ts).
 - Screen-level crashes show app/_layout.tsx ErrorBoundary (message + stack) instead of closing the app.
 - "Don't use" on an AI entry (setEntryUsed) sticks: it is never refreshed or re-created; "Use again" undoes it.

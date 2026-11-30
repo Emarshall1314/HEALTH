@@ -7,7 +7,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, PanResponder, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
-import { findRegion, textInBox, type Box } from '../src/scan/findRegion';
+import { findRegion, linesOf, textInBox, type Box } from '../src/scan/findRegion';
 import { useSQLiteContext } from 'expo-sqlite';
 
 import { ingredientStore } from '../src/data/db';
@@ -56,7 +56,7 @@ export default function Crop() {
   // Once both the OCR and the on-screen size are known, put the box around what was found.
   useEffect(() => {
     if (!ocr || !st || detect !== 'reading') return;
-    const blocks = ocr.blocks.map((b) => ({ text: b.text, frame: b.frame }));
+    const blocks = ocr.blocks.map((b) => ({ text: b.text, frame: b.frame, lines: b.lines.map((l) => ({ text: l.text, frame: l.frame })) }));
     const region = findRegion(blocks, imgW, imgH, purpose);
     setDetect(region ? 'found' : 'not-found'); // eslint-disable-line react-hooks/set-state-in-effect
     if (region) setSt((cur) => (cur ? { f: cur.f, r: clamp(toView(region, cur.f), cur.f) } : cur));
@@ -97,8 +97,8 @@ export default function Crop() {
     setError('');
     try {
       const box = toImage(st.r, st.f);
-      const lines = ocr ? ocr.blocks.flatMap((b) => b.lines.map((l) => ({ text: l.text, frame: l.frame }))) : [];
-      const first = textInBox(lines, box);
+      const lines = ocr ? linesOf(ocr.blocks) : [];
+      const first = textInBox(lines, box, imgW, imgH, purpose);
       // A closer read of just the box, from the full-size photo, enlarged when the print is small: it often gets
       // coloured, condensed or tiny print the whole-photo read missed. The better of the two readings is used.
       let closer = '';

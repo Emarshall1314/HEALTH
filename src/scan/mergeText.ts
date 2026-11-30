@@ -6,7 +6,7 @@ import { trigramSimilarity } from '../engine/match';
 import { linesToCommas } from '../engine/parse';
 
 /** A cut-off or full "Ingredients" header (with anything before it), when a list follows. */
-const HEADER = /^[\s\S]*?\b(?:ingr[eé]d[a-zé]{0,9}|inci|zutaten|ingredientes|composition)\b\s*[:.]?\s*(?=[^.]{0,80},)/i;
+const HEADER = /^[\s\S]*?\b(?:ingr[eé]d[a-zéë]{0,9}|inci|zutaten|ingredientes|composition|sk[lł]adniki|slo[zž]en[ií]|zlo[zž]enie|sastojci|sestavine|[öo]sszetev[őo]k|ainesosat|συστατικά|состав|съставки)\b\s*[:.]?\s*(?=[^.]{0,80},)/i;
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 

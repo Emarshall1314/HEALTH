@@ -1,5 +1,6 @@
 import { labels } from '../../../fixtures/labels';
 import { extractCas, extractCI, extractENumber, normalize, normalizeName } from '../normalize';
+import { languageSections } from '../headings';
 import { parse, splitTopLevel } from '../parse';
 
 const names = (t: string) => parse(t).items.map((i) => i.name);
@@ -207,5 +208,23 @@ describe('photos of curved tubes (header and line ends cut off)', () => {
   });
   it('prose after the list is still a note', () => {
     expect(parse('Water, salt, sugar. Store in a cool, dry place, away from sunlight.').notes).toHaveLength(1);
+  });
+});
+
+describe('headings in other languages', () => {
+  it.each([
+    ['Ingrediënten: suiker, tarwebloem, zout.', ['suiker', 'tarwebloem', 'zout']],
+    ['Składniki: cukier, mąka pszenna, sól.', ['cukier', 'maka pszenna', 'sol']],
+    ['Složení: cukr, pšeničná mouka, sůl.', ['cukr', 'psenicna mouka', 'sul']],
+    ['Ingredienser: socker, vetemjöl, salt.', ['socker', 'vetemjol', 'salt']],
+    ['Összetevők: cukor, búzaliszt, só.', ['cukor', 'buzaliszt', 'so']],
+  ])('%s', (text, names) => {
+    expect(parse(text).items.map((i) => i.name)).toEqual(names);
+  });
+
+  it('a label in two languages keeps the first list; each language is offered as a section', () => {
+    const text = 'Ingrediënten: suiker, zout. Ingrédients: sucre, sel.';
+    expect(parse(text).items.map((i) => i.name)).toEqual(['suiker', 'zout']);
+    expect(languageSections(text)).toEqual(['Ingrediënten: suiker, zout.', 'Ingrédients: sucre, sel.']);
   });
 });

@@ -1,9 +1,11 @@
 // Ingredient-list parser. Pure: string in, tree out.
+import { INGREDIENT_WORDS } from './headings';
 import { normalize } from './normalize';
 import type { ParsedItem, ParseResult } from './types';
 
-const LEADING_HEADERS =
-  /^.*?\b(ingredients?|ingredientes|ingrediens|zutaten|ingredienti|inci|composition)\s*:\s*/;
+const LEADING_HEADERS = new RegExp(`^.*?(?<!\\p{L})(?:${INGREDIENT_WORDS})\\s*:\\s*`, 'u');
+/** A second heading (another language's list). */
+const LATER_HEADING = new RegExp(`(?<!\\p{L})(?:${INGREDIENT_WORDS})\\s*:`, 'u');
 
 const MINOR_MARKERS = [
   /contains\s+(?:\d+(?:\.\d+)?\s*%|two percent)\s+or\s+less\s+of(?:\s+the\s+following)?\s*:?/g,
@@ -201,7 +203,7 @@ export function parse(labelText: string): ParseResult {
   // Formula / batch codes printed with the list ("G684942 INGREDIENTS:", "INGREDIENTS G684942, ISODODECANE"): not ingredients.
   text = text.replace(FORMULA_CODE, '').replace(/^(?:ingredients?|inci)\b[\s,:-]*/, '').replace(FORMULA_CODE, '');
   // A second header means a second language: keep the first section (the UI lets you pick another).
-  const second = /\b(ingredients?|ingredientes|zutaten|ingredienti|inci)\s*:/.exec(text);
+  const second = LATER_HEADING.exec(text);
   if (second) text = text.slice(0, second.index);
 
   const notes: string[] = [];

@@ -215,3 +215,24 @@ describe('several problems stack (foods)', () => {
     expect(score(t).band).toBe(band);
   });
 });
+
+describe('commas the reader dropped, real database', () => {
+  const db = seedCopy();
+  beforeAll(async () => { await migrate(db); });
+  const leafNames = (text: string) => {
+    const a = analyse({ ingredientsText: text, useType: 'ingested', homeMarket: 'CA', today: '2026-11-30' }, ingredientStore(db));
+    const leaves = (ms: typeof a.matches): typeof a.matches => ms.flatMap((m) => (m.children.length ? leaves(m.children) : [m]));
+    return leaves(a.matches).map((m) => m.item.name);
+  };
+
+  it('splits known ingredients run together, at the top level and inside brackets', () => {
+    expect(leafNames('Ingredients: pork salt dextrose, water')).toEqual(['pork', 'salt', 'dextrose', 'water']);
+    expect(leafNames('Ingredients: tea (water, citric acid natural flavors)')).toEqual(['water', 'citric acid', 'natural flavors']);
+  });
+
+  it('never cuts a real name into one-word pieces', () => {
+    for (const t of ['cherry juice concentrate', 'corn masa flour', 'brown sugar syrup', 'sodium aluminum sulfate', 'beef bone extract', 'soybean and/or cottonseed oil']) {
+      expect(leafNames(`Ingredients: ${t}, water`).some((n) => !n.includes(' ') && n !== 'water' && t.includes(' ' + n + ' '))).toBe(false);
+    }
+  });
+});

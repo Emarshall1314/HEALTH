@@ -56,7 +56,9 @@
     "seed:review": "tsx tools/review.ts",
     "seed:bundle": "tsx tools/bundle.ts",
     "update:keygen": "tsx tools/keygen.ts",
-    "update:make": "tsx tools/make-update.ts"
+    "update:make": "tsx tools/make-update.ts",
+    "ocr:sample": "NODE_USE_ENV_PROXY=1 tsx tools/ocr-eval/sample.ts",
+    "ocr:eval": "NODE_USE_ENV_PROXY=1 tsx tools/ocr-eval/run.ts tools/out/ocr-candidates.jsonl"
   },
   "private": true
 }

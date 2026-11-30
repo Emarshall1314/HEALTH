@@ -12,18 +12,11 @@ import type { MatchResult, UseType } from '../src/engine/types';
 import { bumpDataVersion, useDataVersion } from '../src/state/dataVersion';
 import { getDraft, updateDraft } from '../src/state/draft';
 import { Button } from '../src/ui/Button';
+import { languageSections } from '../src/engine/headings';
 import { addLabelPhoto, goToResult, retake, useConfirmDiscard, usePreviousRoute } from '../src/ui/nav';
 import { Card, Ionicons, Notice, Pill, Screen, SectionTitle, Segmented } from '../src/ui/kit';
 import { colors, displayName, radius, space, type } from '../src/ui/theme';
 
-const HEADER = /(ingredients?|ingr[eé]dients|ingredientes|ingredienti|zutaten|inci)\s*:/gi;
-
-/** Labels in several languages repeat the header; offer each section. */
-function sections(text: string): string[] {
-  const starts = [...text.matchAll(HEADER)].map((m) => m.index!);
-  if (starts.length < 2) return [];
-  return starts.map((s, i) => text.slice(s, starts[i + 1] ?? text.length).trim());
-}
 
 function leaves(ms: MatchResult[]): MatchResult[] {
   return ms.flatMap((m) => (m.children.length && (m.children.some((c) => c.ingredient) || !m.ingredient) ? leaves(m.children) : [m]));
@@ -55,7 +48,7 @@ export default function Review() {
   const leave = useConfirmDiscard(text.trim() !== '' && (text !== draft.text || useType !== draft.useType), 'The ingredient list');
 
   const preview = useMemo(() => leaves(match(parse(settled).items, store)), [settled, store]);
-  const secs = useMemo(() => sections(settled), [settled]);
+  const secs = useMemo(() => languageSections(settled), [settled]);
   const unknown = preview.filter((m) => !m.ingredient).length;
 
   const fix = (m: MatchResult) => {
