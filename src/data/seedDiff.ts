@@ -116,12 +116,20 @@ export function applyDiff(db: DiffDb, diff: SeedDiff, onRubric?: (rubric: unknow
   }
   for (const [text, id] of diff.synonyms.delete) {
     db.run("DELETE FROM synonyms WHERE text_normalized = ? AND ingredient_id = ? AND type != 'learned'", text, id);
-    db.run('DELETE FROM synonyms_fts WHERE text_normalized = ? AND ingredient_id = ?', text, id);
   }
-  for (const s of diff.synonyms.upsert) {
-    db.run('INSERT OR IGNORE INTO synonyms (text_normalized, ingredient_id, type, lang) VALUES (?,?,?,?)', s.text_normalized, s.ingredient_id, s.type, s.lang ?? null);
-    db.run('INSERT INTO synonyms_fts (text_normalized, ingredient_id) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM synonyms_fts WHERE text_normalized = ? AND ingredient_id = ?)', s.text_normalized, s.ingredient_id, s.text_normalized, s.ingredient_id);
-    rep.synonyms++;
+  // Many rows per statement: a big update adds tens of thousands of names, and each call into the database costs.
+  const SYN_BATCH = 200;
+  for (let i = 0; i < diff.synonyms.upsert.length; i += SYN_BATCH) {
+    const chunk = diff.synonyms.upsert.slice(i, i + SYN_BATCH);
+    db.run(`INSERT OR IGNORE INTO synonyms (text_normalized, ingredient_id, type, lang) VALUES ${chunk.map(() => '(?,?,?,?)').join(',')}`,
+      ...chunk.flatMap((s) => [s.text_normalized, s.ingredient_id, s.type, s.lang ?? null]));
+    rep.synonyms += chunk.length;
+  }
+  // The name search index mirrors the synonyms table. Rebuild it in one go rather than row by row: looking a row up
+  // in it by name is a full scan, which made a big update take tens of minutes on a phone.
+  if (diff.synonyms.delete.length || diff.synonyms.upsert.length) {
+    db.run('DELETE FROM synonyms_fts');
+    db.run('INSERT INTO synonyms_fts (text_normalized, ingredient_id) SELECT text_normalized, ingredient_id FROM synonyms');
   }
   for (const id of diff.flags.replace_for) {
     db.run("DELETE FROM flags WHERE ingredient_id = ? AND (detail IS NULL OR detail NOT LIKE 'AI-assessed%')", id);

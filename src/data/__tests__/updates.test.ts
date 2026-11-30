@@ -117,3 +117,25 @@ describe('signed update files', () => {
     expect(user.getFirstSync("SELECT value FROM meta WHERE key = 'seed_version'")).toEqual({ value: 'v1' });
   });
 });
+
+describe('a big bundled update', () => {
+  it('adds tens of thousands of names in seconds, and the name search sees them (it used to take tens of minutes on a phone)', () => {
+    // An older install: drop 60,000 names, as the database before this update had.
+    const user = seedCopy(), bundled = seedCopy();
+    user.runSync("DELETE FROM synonyms WHERE rowid IN (SELECT rowid FROM synonyms WHERE type != 'learned' ORDER BY rowid DESC LIMIT 60000)");
+    user.runSync('DELETE FROM synonyms_fts');
+    user.runSync('INSERT INTO synonyms_fts (text_normalized, ingredient_id) SELECT text_normalized, ingredient_id FROM synonyms');
+    user.runSync("UPDATE meta SET value = '2000' WHERE key = 'seed_version'");
+    const t = Date.now();
+    const diff = makeDiff(expoDiffDb(user), expoDiffDb(bundled));
+    expect(diff.synonyms.upsert.length).toBeGreaterThanOrEqual(60000);
+    const rep = applyDiff(expoDiffDb(user), diff);
+    expect(Date.now() - t).toBeLessThan(15000);
+    expect(rep.synonyms).toBe(diff.synonyms.upsert.length);
+    const count = (db: typeof user, sql: string) => (db.getFirstSync(sql) as { n: number }).n;
+    expect(count(user, 'SELECT count(*) n FROM synonyms')).toBe(count(bundled, 'SELECT count(*) n FROM synonyms'));
+    expect(count(user, 'SELECT count(*) n FROM synonyms_fts')).toBe(count(user, 'SELECT count(*) n FROM synonyms'));
+    const added = diff.synonyms.upsert[0];
+    expect(user.getFirstSync('SELECT ingredient_id FROM synonyms_fts WHERE synonyms_fts MATCH ? AND ingredient_id = ?', `"${String(added.text_normalized).replace(/"/g, '""')}"`, added.ingredient_id)).toBeTruthy();
+  });
+});

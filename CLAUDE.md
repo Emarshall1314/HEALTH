@@ -106,4 +106,6 @@ Build one phase at a time (SPEC.md "Build plan") and stop for review when a phas
   importDatabaseFromAssetAsync before SQLiteProvider), migrations, then a bundled update's copy / compare / apply
   (mergeBundledSeed onStep). It appears after 300 ms so quick starts show nothing, and says "still working" after 12 s.
   UI tests wait for testID "loading" to go.
+  applyDiff writes synonyms in multi-row batches and rebuilds synonyms_fts in one go: never look rows up in the FTS
+  table by column (a full scan per row made the 60k-name update take tens of minutes on a phone).
 - "Don't use" on an AI entry (setEntryUsed) sticks: it is never refreshed or re-created; "Use again" undoes it.
